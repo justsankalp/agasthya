@@ -36,6 +36,12 @@ thread_local! {
 pub fn init(st: AppState) {
     std::mem::forget(window_event_listener(leptos::ev::online, move |_| request(st)));
     std::mem::forget(window_event_listener(leptos::ev::offline, move |_| status(st)));
+    // sync as soon as the app is brought back to the front (phones pause hidden tabs for hours)
+    std::mem::forget(window_event_listener(leptos::ev::visibilitychange, move |_| {
+        if !document().hidden() {
+            request(st);
+        }
+    }));
     set_interval(move || request(st), Duration::from_secs(5 * 60));
     request(st);
 }

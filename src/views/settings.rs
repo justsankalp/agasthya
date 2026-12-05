@@ -6,6 +6,12 @@ use crate::model::DEFAULT_REPO;
 use crate::state::{use_st, SyncState};
 use crate::util::{self, download, today};
 
+/// Set by the deploy workflow (short commit id); "dev" for local builds.
+const APP_VERSION: &str = match option_env!("APP_VERSION") {
+    Some(v) => v,
+    None => "dev",
+};
+
 #[component]
 pub fn SettingsView() -> impl IntoView {
     let st = use_st();
@@ -215,6 +221,7 @@ pub fn SettingsView() -> impl IntoView {
                     </button>
                 </div>
             </section>
+            <p class="muted version">{move || st.tx("App version", "செயலி பதிப்பு")} " " {APP_VERSION}</p>
         </main>
     }
 }

@@ -38,7 +38,14 @@ jobs:
       - name: Unit tests
         run: cargo test
       - name: Build
-        run: trunk build --release --public-url "/${{ github.event.repository.name }}/"
+        env:
+          APP_VERSION: ${{ github.sha }}
+        run: |
+          export APP_VERSION="${APP_VERSION::7}"
+          trunk build --release --public-url "/${{ github.event.repository.name }}/"
+          # a new version stamp makes phones notice the release and download it whole (see public/sw.js)
+          sed -i "s/__BUILD__/${APP_VERSION}-${{ github.run_number }}/" dist/sw.js
+          grep -q "__BUILD__" dist/sw.js && { echo "version stamp missing"; exit 1; } || true
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

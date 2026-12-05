@@ -168,6 +168,7 @@ pub fn text(en: &str) -> Option<&'static str> {
         "Show" => "ತೋರಿಸಿ",
         "A GitHub fine-grained token with Contents: read & write on the private data repository only. If a phone is lost, revoke the token on GitHub and share a new one." => "ಖಾಸಗಿ ದತ್ತಾಂಶ ಭಂಡಾರದಲ್ಲಿ ಮಾತ್ರ Contents: read & write ಅನುಮತಿ ಇರುವ GitHub token. ಫೋನ್ ಕಳೆದುಹೋದರೆ GitHub ನಲ್ಲಿ token ರದ್ದುಪಡಿಸಿ ಹೊಸದನ್ನು ಹಂಚಿಕೊಳ್ಳಿ.",
         "Advanced" => "ಸುಧಾರಿತ",
+        "App version" => "ಆ್ಯಪ್ ಆವೃತ್ತಿ",
         "Data repository" => "ದತ್ತಾಂಶ ಭಂಡಾರ",
         "Save & sync" => "ಉಳಿಸಿ ಸಿಂಕ್ ಮಾಡಿ",
         "Add another organizer" => "ಇನ್ನೊಬ್ಬ ಸಂಘಟಕರನ್ನು ಸೇರಿಸಿ",

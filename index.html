@@ -13,7 +13,37 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <script>
-    if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+    // Updates: check for a new version on open, whenever the app comes back to the front, and every
+    // 30 minutes. A new version is downloaded whole by sw.js; once it takes over, this page reloads:
+    // straight away if the app is in the background, otherwise via the "new version" bar.
+    if ('serviceWorker' in navigator) {
+      const sw = navigator.serviceWorker;
+      let controlled = !!sw.controller;
+      let ready = false;
+      const reload = () => location.reload();
+      const check = () => sw.getRegistration().then((r) => r && r.update()).catch(() => {});
+      addEventListener('load', () => sw.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));
+      setInterval(check, 30 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) check();
+        // in the background: reload a moment later, after any typing has been saved
+        else if (ready) setTimeout(() => document.hidden && reload(), 1500);
+      });
+      sw.addEventListener('controllerchange', () => {
+        if (!controlled) return void (controlled = true); // first install: this page is already current
+        if (ready) return;
+        ready = true;
+        if (document.hidden) return reload();
+        let lang = 'En';
+        try { lang = JSON.parse(localStorage.getItem('fig.settings')).lang || 'En'; } catch (e) {}
+        const bar = document.createElement('button');
+        bar.className = 'updatebar';
+        bar.textContent = { Ta: 'புதிய பதிப்பு தயார் · புதுப்பிக்கத் தட்டவும்', Kn: 'ಹೊಸ ಆವೃತ್ತಿ ಸಿದ್ಧ · ನವೀಕರಿಸಲು ಒತ್ತಿ' }[lang]
+          || 'New version ready · tap to update';
+        bar.onclick = reload;
+        document.body.appendChild(bar);
+      });
+    }
   </script>
 </head>
 <body>

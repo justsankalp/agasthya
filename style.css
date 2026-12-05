@@ -440,3 +440,13 @@ details.adv[open] summary { margin-bottom: 10px; }
   .print-sheet tr { break-inside: avoid; }
   .print-sheet tr:last-child td { border-bottom: 1px solid #999; }
 }
+
+/* app version (Settings) and the "new version ready" bar */
+.version { text-align: center; font-size: 12px; margin: 8px 0 24px; }
+.updatebar {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 100; border: 0; border-radius: 999px; padding: 12px 20px; font: inherit; font-weight: 600;
+  background: var(--accent); color: var(--accent-ink); box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); cursor: pointer;
+  max-width: calc(100vw - 32px);
+}
+@media print { .updatebar { display: none; } }

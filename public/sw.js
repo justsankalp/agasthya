@@ -1,21 +1,33 @@
-// Offline support: cache the app shell, serve from cache, refresh in the background.
+// Offline support with whole-version updates.
+//
+// Every deploy stamps a new VERSION below (see .github/workflows/pages.yml), so the browser sees a
+// changed sw.js and installs the new version's files as one complete set: all of them download,
+// or the old version stays. The page then reloads itself onto the new version (see index.html).
 // Only same-origin GET requests are handled; GitHub API calls always go to the network.
-const CACHE = 'fig-v2';
+const VERSION = '__BUILD__';
+const CACHE = 'fig-' + VERSION;
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    const res = await fetch('./', { cache: 'no-cache' });
-    const html = await res.clone().text();
-    await cache.put('./', res);
-    // pick up the wasm/js/css files that index.html references
-    const urls = new Set();
+    const page = await fetch('./', { cache: 'no-store' });
+    if (!page.ok) throw new Error('index.html: ' + page.status);
+    const html = await page.clone().text();
+    // the wasm/js/css files that this version's index.html references
+    const urls = new Set(['manifest.webmanifest', 'icon.svg']);
     for (const m of html.matchAll(/(?:href|src)="([^"]+)"|'([^']+\.(?:js|wasm|css))'/g)) {
       const u = m[1] || m[2];
-      if (u && !u.startsWith('http') && !u.startsWith('data:')) urls.add(u);
+      if (u && !u.startsWith('http') && !u.startsWith('data:') && !u.startsWith('#')) urls.add(u);
     }
-    await Promise.all([...urls].map((u) => cache.add(new Request(u, { cache: 'no-cache' })).catch(() => {})));
-    self.skipWaiting();
+    const files = await Promise.all([...urls].map(async (u) => {
+      const r = await fetch(u, { cache: 'no-store' });
+      if (!r.ok) throw new Error(u + ': ' + r.status);
+      return [u, r];
+    }));
+    // nothing is stored until every file has arrived, so a half-downloaded version is never used
+    const cache = await caches.open(CACHE);
+    await cache.put('./', page);
+    await Promise.all(files.map(([u, r]) => cache.put(u, r)));
+    await self.skipWaiting();
   })());
 });
 
@@ -30,15 +42,19 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
-  const key = req.mode === 'navigate' ? './' : req;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const cached = await cache.match(key, { ignoreSearch: req.mode === 'navigate' });
-    const network = fetch(req).then((res) => {
-      if (res.ok) cache.put(key, res.clone());
-      return res;
-    }).catch(() => cached);
-    if (cached) { e.waitUntil(network); return cached; }
-    return network;
+    // always this version's own files, so the page, script and wasm can never come from different builds
+    const hit = await cache.match(req.mode === 'navigate' ? './' : req, { ignoreSearch: true });
+    if (hit) return hit;
+    try {
+      return await fetch(req);
+    } catch (err) {
+      if (req.mode === 'navigate') {
+        const shell = await cache.match('./');
+        if (shell) return shell;
+      }
+      throw err;
+    }
   })());
 });
