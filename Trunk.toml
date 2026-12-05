@@ -1,0 +1,5 @@
+[build]
+target = "index.html"
+dist = "dist"
+# stable file names so the service worker can cache the app for offline use
+filehash = false

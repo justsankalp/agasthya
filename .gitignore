@@ -1,0 +1,7 @@
+/target
+/dist
+# never commit source spreadsheets (they contain Aadhaar/PAN columns)
+*.xlsx
+*.xls
+*.csv
+.~lock*

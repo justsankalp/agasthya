@@ -1,0 +1,28 @@
+[package]
+name = "fpo-fig"
+version = "0.1.0"
+edition = "2021"
+description = "Offline-first FIG meeting attendance and minutes for FPOs"
+publish = false
+
+[dependencies]
+leptos = { version = "0.8", features = ["csr"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+base64 = "0.22"
+console_error_panic_hook = "0.1"
+web-sys = { version = "0.3", features = [
+  "Window", "Document", "Element", "HtmlElement", "HtmlAnchorElement", "HtmlInputElement",
+  "Storage", "Location", "History", "Navigator", "console", "MediaQueryList", "HtmlTextAreaElement",
+  "Request", "RequestInit", "RequestCache", "Response", "Headers",
+  "Blob", "BlobPropertyBag", "Url",
+] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
