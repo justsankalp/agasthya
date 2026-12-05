@@ -3,7 +3,7 @@ use leptos::prelude::*;
 use std::sync::Arc;
 
 use super::{icon, open_dialog, FarmerRow};
-use crate::i18n::{fmt_date, topic_label, Lang};
+use crate::i18n::{fmt_date, topic_label};
 use crate::model::Meeting;
 use crate::search::{search, Idx};
 use crate::state::{use_st, Dialog, Undo};
@@ -44,10 +44,13 @@ pub fn MeetingView(id: String) -> impl IntoView {
         q.set(String::new());
         let name = name_of(&fid);
         if st.is_present_untracked(&m, &fid) {
-            st.notify(if st.is_ta() { format!("{name}: ஏற்கனவே வருகை பதிவாகியுள்ளது") } else { format!("{name} is already marked present") }, None);
+            st.notify(
+                st.pick(format!("{name} is already marked present"), format!("{name}: ஏற்கனவே வருகை பதிவாகியுள்ளது"), format!("{name}: ಈಗಾಗಲೇ ಹಾಜರಿ ಗುರುತಿಸಲಾಗಿದೆ")),
+                None,
+            );
         } else {
             st.set_present(&m, &fid, true);
-            let msg = if st.is_ta() { format!("வருகை பதிவு: {name}") } else { format!("Marked present: {name}") };
+            let msg = st.pick(format!("Marked present: {name}"), format!("வருகை பதிவு: {name}"), format!("ಹಾಜರಿ ಗುರುತಿಸಲಾಗಿದೆ: {name}"));
             st.notify(msg, Some(Undo { meeting: m, farmer: fid, present: false }));
         }
         focus();
@@ -60,7 +63,7 @@ pub fn MeetingView(id: String) -> impl IntoView {
         st.set_present(&m, &fid, !was);
         if was {
             let name = name_of(&fid);
-            let msg = if st.is_ta() { format!("வருகை நீக்கப்பட்டது: {name}") } else { format!("Unmarked: {name}") };
+            let msg = st.pick(format!("Unmarked: {name}"), format!("வருகை நீக்கப்பட்டது: {name}"), format!("ಹಾಜರಿ ತೆಗೆಯಲಾಗಿದೆ: {name}"));
             st.notify(msg, Some(Undo { meeting: m, farmer: fid, present: true }));
         }
     });
@@ -89,20 +92,17 @@ pub fn MeetingView(id: String) -> impl IntoView {
         let hs = hits.get();
         let m = meeting.get();
         let fig = m.as_ref().map(|m| m.fig.clone()).unwrap_or_default();
-        let ta = st.is_ta();
         let fpo = st.fpo_name();
-        let head = match (hs.len(), ta) {
-            (0, false) => "No farmer found".to_string(),
-            (0, true) => "விவசாயி கிடைக்கவில்லை".to_string(),
-            (25.., false) => format!("Top 25 matches across {fpo}"),
-            (25.., true) => format!("{fpo}: முதல் 25 பொருத்தங்கள்"),
-            (1, false) => format!("1 match across {fpo}"),
-            (n, false) => format!("{n} matches across {fpo}"),
-            (n, true) => format!("{fpo}: {n} பொருத்தம்"),
+        let head = match hs.len() {
+            0 => st.tx("No farmer found", "விவசாயி கிடைக்கவில்லை").to_string(),
+            25.. => st.pick(format!("Top 25 matches across {fpo}"), format!("{fpo}: முதல் 25 பொருத்தங்கள்"), format!("{fpo}: ಮೊದಲ 25 ಹೊಂದಾಣಿಕೆಗಳು")),
+            1 => st.pick(format!("1 match across {fpo}"), format!("{fpo}: 1 பொருத்தம்"), format!("{fpo}: 1 ಹೊಂದಾಣಿಕೆ")),
+            n => st.pick(format!("{n} matches across {fpo}"), format!("{fpo}: {n} பொருத்தம்"), format!("{fpo}: {n} ಹೊಂದಾಣಿಕೆಗಳು")),
         };
         let empty = hs.is_empty();
         let foot = if empty {
-            if ta { format!("“{}” யாருடனும் பொருந்தவில்லை.", qv.trim()) } else { format!("No one matches “{}”.", qv.trim()) }
+            let t = qv.trim();
+            st.pick(format!("No one matches “{t}”."), format!("“{t}” யாருடனும் பொருந்தவில்லை."), format!("“{t}” ಯಾರಿಗೂ ಹೊಂದುತ್ತಿಲ್ಲ."))
         } else {
             st.tx("Not in the list?", "பட்டியலில் இல்லையா?").to_string()
         };
@@ -169,11 +169,12 @@ pub fn MeetingView(id: String) -> impl IntoView {
         let dir = st.dir.get();
         let list = dir.members(&m.fig);
         let n = list.iter().filter(|x| m.is_present(&x.f.id)).count();
-        if st.is_ta() {
-            format!("{}-இல் {n} பேர் · குறிக்கத் தொடவும்", list.len())
-        } else {
-            format!("{n} of {} present · tap to mark", list.len())
-        }
+        let total = list.len();
+        st.pick(
+            format!("{n} of {total} present · tap to mark"),
+            format!("{total}-இல் {n} பேர் · குறிக்கத் தொடவும்"),
+            format!("{total} ರಲ್ಲಿ {n} ಹಾಜರು · ಗುರುತಿಸಲು ಒತ್ತಿ"),
+        )
     };
 
     let others = move || {
@@ -211,11 +212,13 @@ pub fn MeetingView(id: String) -> impl IntoView {
     let delete = move |_| {
         let Some(m) = meeting.get_untracked() else { return };
         let lang = st.lang();
-        let msg = if lang == Lang::Ta {
-            format!("{} அன்று நடந்த {} கூட்டத்தை நீக்கவா?\n{} வருகைப் பதிவுகள் நீக்கப்படும்.", fmt_date(lang, &m.date), m.fig, m.count())
-        } else {
-            format!("Delete the {} meeting on {}?\n{} attendance entries will be removed.", m.fig, fmt_date(lang, &m.date), m.count())
-        };
+        let (d, g, n) = (fmt_date(lang, &m.date), &m.fig, m.count());
+        let msg = crate::i18n::pick(
+            lang,
+            format!("Delete the {g} meeting on {d}?\n{n} attendance entries will be removed."),
+            format!("{d} அன்று நடந்த {g} கூட்டத்தை நீக்கவா?\n{n} வருகைப் பதிவுகள் நீக்கப்படும்."),
+            format!("{d} ರಂದು ನಡೆದ {g} ಸಭೆಯನ್ನು ಅಳಿಸಬೇಕೇ?\n{n} ಹಾಜರಾತಿ ದಾಖಲೆಗಳು ಅಳಿಸಲ್ಪಡುತ್ತವೆ."),
+        );
         if util::confirm(&msg) {
             st.delete_meeting(&m.id);
             util::set_hash("#/");

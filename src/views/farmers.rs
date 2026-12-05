@@ -48,7 +48,6 @@ pub fn Farmers() -> impl IntoView {
     let rows = move || {
         let l = list.get();
         let c = counts.get();
-        let ta = st.is_ta();
         if l.is_empty() {
             return view! {
                 <div class="empty">
@@ -61,11 +60,12 @@ pub fn Farmers() -> impl IntoView {
             }
             .into_any();
         }
-        let info = if ta {
-            format!("{}-இல் {} காட்டப்படுகிறது", l.len(), l.len().min(SHOW))
-        } else {
-            format!("Showing {} of {}", l.len().min(SHOW), l.len())
-        };
+        let (shown, total) = (l.len().min(SHOW), l.len());
+        let info = st.pick(
+            format!("Showing {shown} of {total}"),
+            format!("{total}-இல் {shown} காட்டப்படுகிறது"),
+            format!("{total} ರಲ್ಲಿ {shown} ತೋರಿಸಲಾಗಿದೆ"),
+        );
         view! {
             <p class="muted info">{info}</p>
             <div class="flist">
@@ -74,7 +74,7 @@ pub fn Farmers() -> impl IntoView {
                     .take(SHOW)
                     .map(|x| {
                         let n = c.get(&x.f.id).copied().unwrap_or(0);
-                        let badge = if ta { format!("{n} கூட்டம்") } else { format!("{n} mtg") };
+                        let badge = st.pick(format!("{n} mtg"), format!("{n} கூட்டம்"), format!("{n} ಸಭೆ"));
                         view! { <FarmerRow x=x.clone() on_click=profile check=false show_fig=true right=Some(badge) /> }
                     })
                     .collect_view()}
@@ -94,11 +94,14 @@ pub fn Farmers() -> impl IntoView {
                             let n = st.dir.with(|d| d.all.len());
                             let k = st.farmers.with(|v| v.len());
                             let fpo = st.fpo_name();
-                            match (st.is_ta(), k) {
-                                (false, 0) => format!("{n} in {fpo}"),
-                                (false, k) => format!("{n} in {fpo} · {k} added at meetings"),
-                                (true, 0) => format!("{fpo}: {n} பேர்"),
-                                (true, k) => format!("{fpo}: {n} பேர் · கூட்டங்களில் {k} பேர் சேர்ப்பு"),
+                            if k == 0 {
+                                st.pick(format!("{n} in {fpo}"), format!("{fpo}: {n} பேர்"), format!("{fpo}: {n} ರೈತರು"))
+                            } else {
+                                st.pick(
+                                    format!("{n} in {fpo} · {k} added at meetings"),
+                                    format!("{fpo}: {n} பேர் · கூட்டங்களில் {k} பேர் சேர்ப்பு"),
+                                    format!("{fpo}: {n} ರೈತರು · ಸಭೆಗಳಲ್ಲಿ {k} ಮಂದಿ ಸೇರ್ಪಡೆ"),
+                                )
                             }
                         }}
                     </p>

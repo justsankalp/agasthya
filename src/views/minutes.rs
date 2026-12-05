@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use super::icon;
 use super::meeting::MeetingHead;
-use crate::i18n::{fmt_date, topic_label, Lang};
+use crate::i18n::{fmt_date, pick, topic_label, tr, Lang};
 use crate::model::{ActionItem, Meeting, TOPICS};
 use crate::search::Idx;
 use crate::state::{use_st, AppState};
@@ -26,42 +26,45 @@ fn gender_split(list: &[Arc<Idx>]) -> (usize, usize) {
 }
 
 fn present_line(lang: Lang, n: usize, men: usize, women: usize) -> String {
-    match lang {
-        Lang::En => format!("{n} present ({men} men, {women} women)"),
-        Lang::Ta => format!("{n} பேர் வருகை (ஆண் {men}, பெண் {women})"),
-    }
+    pick(
+        lang,
+        format!("{n} present ({men} men, {women} women)"),
+        format!("{n} பேர் வருகை (ஆண் {men}, பெண் {women})"),
+        format!("{n} ಹಾಜರು (ಪುರುಷರು {men}, ಮಹಿಳೆಯರು {women})"),
+    )
 }
 
 /// Plain text for WhatsApp (*bold* works there).
 fn share_text(st: AppState, m: &Meeting) -> String {
     let lang = st.lang();
-    let ta = lang == Lang::Ta;
+    let w = |en: &'static str, ta: &'static str, kn: &'static str| pick(lang, en, ta, kn);
     let list = attendees(st, m);
     let (men, women) = gender_split(&list);
     let mn = &m.minutes;
     let mut t = String::new();
-    t.push_str(&format!("*{} – {}*\n", if ta { "கூட்டக் குறிப்பு" } else { "Minutes" }, m.fig));
+    t.push_str(&format!("*{} – {}*\n", w("Minutes", "கூட்டக் குறிப்பு", "ಸಭೆಯ ನಡಾವಳಿ"), m.fig));
     t.push_str(&format!("{} FPO · {}\n", st.fpo_name(), fmt_date(lang, &m.date)));
     if !m.topic.is_empty() {
-        t.push_str(&format!("{}: {}\n", if ta { "தலைப்பு" } else { "Topic" }, topic_label(lang, &m.topic)));
+        t.push_str(&format!("{}: {}\n", w("Topic", "தலைப்பு", "ವಿಷಯ"), topic_label(lang, &m.topic)));
     }
     t.push_str(&present_line(lang, list.len(), men, women));
     t.push('\n');
-    for (label_en, label_ta, body) in [("Discussed", "கலந்துரையாடல்", &mn.discussion), ("Decisions", "முடிவுகள்", &mn.decisions)] {
+    for (label, body) in [(w("Discussed", "கலந்துரையாடல்", "ಚರ್ಚೆ"), &mn.discussion), (w("Decisions", "முடிவுகள்", "ನಿರ್ಧಾರಗಳು"), &mn.decisions)] {
         if !body.trim().is_empty() {
-            t.push_str(&format!("\n*{}*\n{}\n", if ta { label_ta } else { label_en }, body.trim()));
+            t.push_str(&format!("\n*{label}*\n{}\n", body.trim()));
         }
     }
     let acts: Vec<&ActionItem> = mn.live_actions().collect();
     if !acts.is_empty() {
-        t.push_str(&format!("\n*{}*\n", if ta { "செயல்கள்" } else { "Action items" }));
+        t.push_str(&format!("\n*{}*\n", w("Action items", "செயல்கள்", "ಮಾಡಬೇಕಾದ ಕೆಲಸಗಳು")));
         for (i, a) in acts.iter().enumerate() {
             let mut line = format!("{}. {}", i + 1, a.text);
             if !a.who.is_empty() {
                 line.push_str(&format!(" – {}", a.who));
             }
             if !a.due.is_empty() {
-                line.push_str(&if ta { format!(", {} க்குள்", fmt_date(lang, &a.due)) } else { format!(", by {}", fmt_date(lang, &a.due)) });
+                let d = fmt_date(lang, &a.due);
+                line.push_str(&pick(lang, format!(", by {d}"), format!(", {d} க்குள்"), format!(", {d} ರೊಳಗೆ")));
             }
             if a.done {
                 line.push_str(" ✓");
@@ -71,11 +74,11 @@ fn share_text(st: AppState, m: &Meeting) -> String {
         }
     }
     if !mn.next_date.is_empty() {
-        t.push_str(&format!("\n{}: {}\n", if ta { "அடுத்த கூட்டம்" } else { "Next meeting" }, fmt_date(lang, &mn.next_date)));
+        t.push_str(&format!("\n{}: {}\n", w("Next meeting", "அடுத்த கூட்டம்", "ಮುಂದಿನ ಸಭೆ"), fmt_date(lang, &mn.next_date)));
     }
     let by = if mn.by.is_empty() { &m.created_by } else { &mn.by };
     if !by.is_empty() {
-        t.push_str(&format!("{}: {by}\n", if ta { "பதிவு செய்தவர்" } else { "Recorded by" }));
+        t.push_str(&format!("{}: {by}\n", w("Recorded by", "பதிவு செய்தவர்", "ದಾಖಲಿಸಿದವರು")));
     }
     t
 }
@@ -104,11 +107,13 @@ pub fn MinutesView(id: String) -> impl IntoView {
     let decisions = RwSignal::new(init.decisions);
     let editing = RwSignal::new(false);
     let gen = StoredValue::new(0u64);
+    // may run from a timer after the screen has closed: then its signals are gone and there is
+    // nothing left to save (leaving the text box already saved it), so every read is a `try_`
     let commit = move || {
-        let (d, c) = (discussion.get_untracked(), decisions.get_untracked());
-        let same = meeting.with_untracked(|m| m.as_ref().is_some_and(|m| m.minutes.discussion == d && m.minutes.decisions == c));
+        let (Some(d), Some(c), Some(id)) = (discussion.try_get_untracked(), decisions.try_get_untracked(), mid.try_get_value()) else { return };
+        let same = meeting.try_with_untracked(|m| m.as_ref().is_some_and(|m| m.minutes.discussion == d && m.minutes.decisions == c)).unwrap_or(true);
         if !same {
-            st.set_minutes_text(&mid.get_value(), |mn| {
+            st.set_minutes_text(&id, |mn| {
                 mn.discussion = d;
                 mn.decisions = c;
             });
@@ -119,7 +124,7 @@ pub fn MinutesView(id: String) -> impl IntoView {
         gen.set_value(g);
         set_timeout(
             move || {
-                if gen.get_value() == g {
+                if gen.try_get_value() == Some(g) {
                     commit();
                 }
             },
@@ -195,7 +200,10 @@ pub fn MinutesView(id: String) -> impl IntoView {
                     let late = !a.done && !a.due.is_empty() && a.due < today;
                     let meta = [
                         (!a.who.is_empty()).then(|| a.who.clone()),
-                        (!a.due.is_empty()).then(|| if lang == Lang::Ta { format!("{} க்குள்", fmt_date(lang, &a.due)) } else { format!("by {}", fmt_date(lang, &a.due)) }),
+                        (!a.due.is_empty()).then(|| {
+                            let d = fmt_date(lang, &a.due);
+                            pick(lang, format!("by {d}"), format!("{d} க்குள்"), format!("{d} ರೊಳಗೆ"))
+                        }),
                     ]
                     .into_iter()
                     .flatten()
@@ -251,7 +259,7 @@ pub fn MinutesView(id: String) -> impl IntoView {
         let (men, women) = gender_split(&list);
         let members = st.dir.with(|d| d.members(&m.fig).len());
         let lang = st.lang();
-        let extra = if lang == Lang::Ta { format!(" · உறுப்பினர்கள் {members}") } else { format!(" · {members} members") };
+        let extra = pick(lang, format!(" · {members} members"), format!(" · உறுப்பினர்கள் {members}"), format!(" · {members} ಸದಸ್ಯರು"));
         Some(view! {
             <p class="msum">
                 {present_line(lang, list.len(), men, women)}
@@ -270,7 +278,7 @@ pub fn MinutesView(id: String) -> impl IntoView {
         let state = if m.dirty { st.tx("Saved on this phone · not uploaded yet", "இந்த கைபேசியில் சேமிக்கப்பட்டது · இன்னும் பதிவேறவில்லை") } else { st.tx("Synced", "ஒத்திசைந்தது") };
         Some(view! {
             <p class="muted small">
-                {if lang == Lang::Ta { format!("கடைசியாகத் திருத்தியவர் {who}, {when} · ") } else { format!("Last edited by {who}, {when} · ") }}
+                {pick(lang, format!("Last edited by {who}, {when} · "), format!("கடைசியாகத் திருத்தியவர் {who}, {when} · "), format!("ಕೊನೆಯದಾಗಿ ತಿದ್ದಿದವರು {who}, {when} · "))}
                 {state}
             </p>
         })
@@ -428,11 +436,10 @@ pub fn MinutesView(id: String) -> impl IntoView {
 fn PrintSheet(m: Meeting) -> impl IntoView {
     let st = use_st();
     let lang = st.lang();
-    let ta = lang == Lang::Ta;
     let list = attendees(st, &m);
     let (men, women) = gender_split(&list);
     let mn = m.minutes.clone();
-    let l = |en: &'static str, t: &'static str| if ta { t } else { en };
+    let l = move |en: &'static str, ta: &'static str| tr(lang, en, ta);
     let by = if mn.by.is_empty() { m.created_by.clone() } else { mn.by.clone() };
     let block = move |title: &'static str, body: String| {
         view! {

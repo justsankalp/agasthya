@@ -19,7 +19,7 @@
   --focus: #2a78d6;
   --radius: 14px;
   --shadow: 0 1px 2px rgba(20, 20, 10, .05), 0 4px 16px rgba(20, 20, 10, .04);
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Tamil", sans-serif;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Tamil", "Noto Sans Kannada", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {

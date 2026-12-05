@@ -2,7 +2,7 @@ use leptos::prelude::*;
 use std::collections::HashSet;
 
 use super::{icon, open_dialog, Topbar};
-use crate::i18n::{fmt_date, fmt_short, month, rel_day, topic_label};
+use crate::i18n::{fmt_date, fmt_short, month, pick, rel_day, topic_label};
 use crate::model::{short_fig, ActionItem, Meeting};
 use crate::search::norm;
 use crate::state::{use_st, Dialog};
@@ -76,7 +76,6 @@ pub fn Home() -> impl IntoView {
 
     let tiles = move || {
         let s = stats.get();
-        let ta = st.is_ta();
         let reach = if s.farmers > 0 { s.reached as f64 / s.farmers as f64 } else { 0.0 };
         let pct = format!("{}%", (reach * 100.0).round());
         let nfig = st.dir.with(|d| d.figs.len());
@@ -86,21 +85,30 @@ pub fn Home() -> impl IntoView {
                     <span class="tile-label">{st.tx("Meetings held", "நடந்த கூட்டங்கள்")}</span>
                     <span class="tile-value">{s.meetings}</span>
                     <span class="tile-sub">
-                        {if ta {
-                            format!("இந்த மாதம் {} · {nfig}-இல் {} FIG", s.month_meetings, s.figs_met)
-                        } else {
-                            format!("{} this month · {} of {nfig} FIGs met", s.month_meetings, s.figs_met)
-                        }}
+                        {
+                            let (mm, met) = (s.month_meetings, s.figs_met);
+                            st.pick(
+                                format!("{mm} this month · {met} of {nfig} FIGs met"),
+                                format!("இந்த மாதம் {mm} · {nfig}-இல் {met} FIG"),
+                                format!("ಈ ತಿಂಗಳು {mm} · {nfig} ರಲ್ಲಿ {met} FIG"),
+                            )
+                        }
                     </span>
                 </div>
                 <div class="tile">
                     <span class="tile-label">{st.tx("Attendance marked", "பதிவான வருகை")}</span>
                     <span class="tile-value">{s.total}</span>
                     <span class="tile-sub">
-                        {match (s.meetings, ta) {
-                            (0, _) => st.tx("No meetings yet", "இன்னும் கூட்டங்கள் இல்லை").to_string(),
-                            (n, false) => format!("avg {} farmers per meeting", (s.total as f64 / n as f64).round()),
-                            (n, true) => format!("ஒரு கூட்டத்திற்குச் சராசரி {} பேர்", (s.total as f64 / n as f64).round()),
+                        {match s.meetings {
+                            0 => st.tx("No meetings yet", "இன்னும் கூட்டங்கள் இல்லை").to_string(),
+                            n => {
+                                let avg = (s.total as f64 / n as f64).round();
+                                st.pick(
+                                    format!("avg {avg} farmers per meeting"),
+                                    format!("ஒரு கூட்டத்திற்குச் சராசரி {avg} பேர்"),
+                                    format!("ಪ್ರತಿ ಸಭೆಗೆ ಸರಾಸರಿ {avg} ರೈತರು"),
+                                )
+                            }
                         }}
                     </span>
                 </div>
@@ -111,14 +119,20 @@ pub fn Home() -> impl IntoView {
                         <i style=format!("width:{:.1}%", reach * 100.0)></i>
                     </div>
                     <span class="tile-sub">
-                        {if ta { format!("மொத்த {} பேரில் {pct}", s.farmers) } else { format!("{pct} of all {} members", s.farmers) }}
+                        {
+                            let f = s.farmers;
+                            st.pick(format!("{pct} of all {f} members"), format!("மொத்த {f} பேரில் {pct}"), format!("ಒಟ್ಟು {f} ಸದಸ್ಯರಲ್ಲಿ {pct}"))
+                        }
                     </span>
                 </div>
                 <div class="tile">
                     <span class="tile-label">{st.tx("New farmers added", "புதிதாகச் சேர்ந்தவர்கள்")}</span>
                     <span class="tile-value">{s.new_total}</span>
                     <span class="tile-sub">
-                        {if ta { format!("இந்த மாதம் {}", s.new_month) } else { format!("{} this month", s.new_month) }}
+                        {
+                            let k = s.new_month;
+                            st.pick(format!("{k} this month"), format!("இந்த மாதம் {k}"), format!("ಈ ತಿಂಗಳು {k}"))
+                        }
                     </span>
                 </div>
             </section>
@@ -156,11 +170,12 @@ pub fn Home() -> impl IntoView {
                     fmt_date(lang, &m.date),
                     if m.topic.is_empty() { String::new() } else { format!(" · {}", topic_label(lang, &m.topic)) }
                 );
-                let what = if lang == crate::i18n::Lang::Ta {
-                    format!("{v} பேர் வருகை · {members} உறுப்பினர்கள்")
-                } else {
-                    format!("{v} present · {members} members")
-                };
+                let what = pick(
+                    lang,
+                    format!("{v} present · {members} members"),
+                    format!("{v} பேர் வருகை · {members} உறுப்பினர்கள்"),
+                    format!("{v} ಹಾಜರು · {members} ಸದಸ್ಯರು"),
+                );
                 let aria = format!("{}, {when}, {what}", m.fig);
                 view! {
                     <a class=edge href=format!("#/meeting/{}", m.id) style=format!("--h:{:.1}%", v as f64 / max as f64 * 100.0) aria-label=aria>
@@ -239,7 +254,7 @@ pub fn Home() -> impl IntoView {
                                 </span>
                                 <span class="mnum">
                                     {m.count()}
-                                    <small>{if lang == crate::i18n::Lang::Ta { format!("{members}-இல்") } else { format!("of {members}") }}</small>
+                                    <small>{pick(lang, format!("of {members}"), format!("{members}-இல்"), format!("{members} ರಲ್ಲಿ"))}</small>
                                 </span>
                             </a>
                         }
@@ -291,11 +306,8 @@ pub fn Home() -> impl IntoView {
                                 Some(short_fig(&m.fig).to_string()),
                                 (!a.due.is_empty())
                                     .then(|| {
-                                        if lang == crate::i18n::Lang::Ta {
-                                            format!("{} வரை", fmt_short(lang, &a.due))
-                                        } else {
-                                            format!("due {}", fmt_short(lang, &a.due))
-                                        }
+                                        let d = fmt_short(lang, &a.due);
+                                        pick(lang, format!("due {d}"), format!("{d} வரை"), format!("{d} ರೊಳಗೆ"))
                                     }),
                             ]
                             .into_iter()
@@ -436,7 +448,11 @@ pub fn Home() -> impl IntoView {
                         {move || {
                             let n = st.dir.with(|d| d.all.len());
                             let g = st.dir.with(|d| d.figs.len());
-                            if st.is_ta() { format!("FIG கூட்டங்கள் · {g} FIG-கள் · {n} விவசாயிகள்") } else { format!("FIG meetings · {g} FIGs · {n} farmers") }
+                            st.pick(
+                                format!("FIG meetings · {g} FIGs · {n} farmers"),
+                                format!("FIG கூட்டங்கள் · {g} FIG-கள் · {n} விவசாயிகள்"),
+                                format!("FIG ಸಭೆಗಳು · {g} FIG · {n} ರೈತರು"),
+                            )
                         }}
                     </p>
                 </div>
@@ -460,7 +476,7 @@ pub fn Home() -> impl IntoView {
                         <h2>{move || st.tx("Recent meetings", "சமீபத்திய கூட்டங்கள்")}</h2>
                         {move || {
                             let n = live.with(|m| m.len());
-                            (n > 6).then(|| view! { <span class="muted">{if st.is_ta() { format!("மொத்தம் {n}") } else { format!("{n} total") }}</span> })
+                            (n > 6).then(|| view! { <span class="muted">{st.pick(format!("{n} total"), format!("மொத்தம் {n}"), format!("ಒಟ್ಟು {n}"))}</span> })
                         }}
                     </div>
                     {recent}
@@ -511,11 +527,12 @@ pub fn Home() -> impl IntoView {
                         view! {
                             <div class="tbl-more">
                                 <button type="button" class="btn sm ghost" on:click=move |_| show_all.update(|v| *v = !*v)>
-                                    {move || match (show_all.get(), st.is_ta()) {
-                                        (true, false) => "Show fewer".to_string(),
-                                        (true, true) => "குறைவாகக் காட்டு".to_string(),
-                                        (false, false) => format!("Show all {n} FIGs"),
-                                        (false, true) => format!("அனைத்து {n} FIG-களையும் காட்டு"),
+                                    {move || {
+                                        if show_all.get() {
+                                            st.pick("Show fewer".to_string(), "குறைவாகக் காட்டு".to_string(), "ಕಡಿಮೆ ತೋರಿಸಿ".to_string())
+                                        } else {
+                                            st.pick(format!("Show all {n} FIGs"), format!("அனைத்து {n} FIG-களையும் காட்டு"), format!("ಎಲ್ಲಾ {n} FIG ತೋರಿಸಿ"))
+                                        }
                                     }}
                                 </button>
                             </div>

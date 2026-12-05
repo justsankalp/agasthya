@@ -228,6 +228,11 @@ impl AppState {
         }
         let mut s = self.settings.get_untracked();
         s.fpo = id.to_string();
+        if s.lang != Lang::En {
+            if let Some(f) = self.fpos.with_untracked(|v| v.iter().find(|f| f.id == id).cloned()) {
+                s.lang = Lang::local_for(&f.cluster);
+            }
+        }
         util::save(K_SETTINGS, &s);
         if let Some(w) = web_sys::window() {
             let path = w.location().pathname().unwrap_or_default();
@@ -242,14 +247,18 @@ impl AppState {
 
     /// Pick the string for the current language (reactive).
     pub fn tx(&self, en: &'static str, ta: &'static str) -> &'static str {
-        match self.lang() {
-            Lang::En => en,
-            Lang::Ta => ta,
-        }
+        crate::i18n::tr(self.lang(), en, ta)
     }
 
-    pub fn is_ta(&self) -> bool {
-        self.lang() == Lang::Ta
+    /// Choose between three already-built texts (for text with numbers or names in it).
+    pub fn pick<T>(&self, en: T, ta: T, kn: T) -> T {
+        crate::i18n::pick(self.lang(), en, ta, kn)
+    }
+
+    /// The local language offered next to English: Kannada for NABARD-2 FPOs, Tamil for the rest.
+    /// None before an FPO is chosen (then all three are offered).
+    pub fn local_lang(&self) -> Option<Lang> {
+        self.fpo_info().map(|f| Lang::local_for(&f.cluster))
     }
 
     pub fn organizer(&self) -> String {

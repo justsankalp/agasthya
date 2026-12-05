@@ -132,11 +132,30 @@ pub fn Topbar(active: &'static str) -> impl IntoView {
 #[component]
 pub fn LangToggle() -> impl IntoView {
     let st = use_st();
-    let set = move |l: Lang| st.settings.update(|s| s.lang = l);
+    // English plus the FPO's own language (Kannada for NABARD-2, Tamil otherwise); all three before an FPO is chosen
+    let options = move || match st.local_lang() {
+        Some(local) => vec![Lang::En, local],
+        None => vec![Lang::En, Lang::Ta, Lang::Kn],
+    };
     view! {
-        <div class="lang" role="group" aria-label="Language / மொழி">
-            <button type="button" aria-pressed=move || (st.lang() == Lang::En).to_string() on:click=move |_| set(Lang::En)>"EN"</button>
-            <button type="button" aria-pressed=move || (st.lang() == Lang::Ta).to_string() on:click=move |_| set(Lang::Ta)>"தமிழ்"</button>
+        <div class="lang" role="group" aria-label="Language / மொழி / ಭಾಷೆ">
+            {move || {
+                options()
+                    .into_iter()
+                    .map(|l| {
+                        view! {
+                            <button
+                                type="button"
+                                lang=l.code()
+                                aria-pressed=move || (st.lang() == l).to_string()
+                                on:click=move |_| st.settings.update(|s| s.lang = l)
+                            >
+                                {l.native()}
+                            </button>
+                        }
+                    })
+                    .collect_view()
+            }}
         </div>
     }
 }
@@ -146,8 +165,7 @@ pub fn SyncChip() -> impl IntoView {
     let st = use_st();
     let label = move || {
         let pend = st.pending_count();
-        let ta = st.is_ta();
-        let pending = if ta { format!("{pend} நிலுவையில்") } else { format!("{pend} to sync") };
+        let pending = st.pick(format!("{pend} to sync"), format!("{pend} நிலுவையில்"), format!("{pend} ಬಾಕಿ"));
         match st.sync.get() {
             SyncState::NoKey => st.tx("Sync off", "ஒத்திசைவு இல்லை").to_string(),
             SyncState::Syncing => st.tx("Syncing…", "ஒத்திசைக்கிறது…").to_string(),

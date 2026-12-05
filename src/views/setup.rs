@@ -2,7 +2,6 @@
 use leptos::prelude::*;
 
 use super::{icon, LangToggle};
-use crate::i18n::Lang;
 use crate::model::FpoInfo;
 use crate::search::norm;
 use crate::state::{use_st, SyncState};
@@ -88,13 +87,12 @@ pub fn Welcome() -> impl IntoView {
 
 /// What the sync is doing, for the setup screens.
 #[component]
-fn ConnectState(#[prop(into)] waiting_en: String, #[prop(into)] waiting_ta: String) -> impl IntoView {
+fn ConnectState(waiting_en: &'static str, waiting_ta: &'static str) -> impl IntoView {
     let st = use_st();
     let forget_key = move |_| {
         st.settings.update(|s| s.token.clear());
     };
     move || {
-        let (en, ta) = (waiting_en.clone(), waiting_ta.clone());
         match st.sync.get() {
             SyncState::Error(e) => {
                 let bad_key = e.contains("key");
@@ -142,7 +140,7 @@ fn ConnectState(#[prop(into)] waiting_en: String, #[prop(into)] waiting_ta: Stri
             _ => view! {
                 <div class="loading" role="status">
                     <span class="spinner" aria-hidden="true"></span>
-                    {move || if st.is_ta() { ta.clone() } else { en.clone() }}
+                    {move || st.tx(waiting_en, waiting_ta)}
                 </div>
             }
                 .into_any(),
@@ -168,11 +166,12 @@ pub fn PickFpo() -> impl IntoView {
         }
         let pend = st.pending_count_untracked();
         if pend > 0 {
-            let msg = if st.is_ta() {
-                format!("{} இல் {pend} மாற்றங்கள் இன்னும் பதிவேற்றப்படவில்லை. அவை இந்த கைபேசியில் இருக்கும்; மீண்டும் {} ஐத் திறக்கும்போது பதிவேறும். மாற்றவா?", st.fpo_name(), st.fpo_name())
-            } else {
-                format!("{pend} changes in {} are not uploaded yet. They stay on this phone and upload when you open {} again. Switch anyway?", st.fpo_name(), st.fpo_name())
-            };
+            let n = st.fpo_name();
+            let msg = st.pick(
+                format!("{pend} changes in {n} are not uploaded yet. They stay on this phone and upload when you open {n} again. Switch anyway?"),
+                format!("{n} இல் {pend} மாற்றங்கள் இன்னும் பதிவேற்றப்படவில்லை. அவை இந்த கைபேசியில் இருக்கும்; மீண்டும் {n} ஐத் திறக்கும்போது பதிவேறும். மாற்றவா?"),
+                format!("{n} ನಲ್ಲಿ {pend} ಬದಲಾವಣೆಗಳು ಇನ್ನೂ ಅಪ್‌ಲೋಡ್ ಆಗಿಲ್ಲ. ಅವು ಈ ಫೋನ್‌ನಲ್ಲೇ ಇರುತ್ತವೆ; ಮತ್ತೆ {n} ತೆರೆದಾಗ ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತವೆ. ಬದಲಿಸಬೇಕೇ?"),
+            );
             if !crate::util::confirm(&msg) {
                 return;
             }
@@ -205,11 +204,13 @@ pub fn PickFpo() -> impl IntoView {
                                     .into_iter()
                                     .map(|f| {
                                         let on = f.id == st.fpo_id();
-                                        let sub = if lang == Lang::Ta {
-                                            format!("{} விவசாயிகள் · {} FIG · {} கிராமங்கள்", f.farmers, f.figs, f.villages)
-                                        } else {
-                                            format!("{} farmers · {} FIGs · {} villages", f.farmers, f.figs, f.villages)
-                                        };
+                                        let (a, b, c) = (f.farmers, f.figs, f.villages);
+                                        let sub = crate::i18n::pick(
+                                            lang,
+                                            format!("{a} farmers · {b} FIGs · {c} villages"),
+                                            format!("{a} விவசாயிகள் · {b} FIG · {c} கிராமங்கள்"),
+                                            format!("{a} ರೈತರು · {b} FIG · {c} ಗ್ರಾಮಗಳು"),
+                                        );
                                         let name = f.name.clone();
                                         view! {
                                             <button type="button" class="fpoopt" aria-pressed=on.to_string() on:click=move |_| pick(f.clone())>

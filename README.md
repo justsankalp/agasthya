@@ -1,6 +1,6 @@
 # FIG meetings · attendance and minutes for FPOs
 
-FIG organizers use this app on their phones to record Farmer Interest Group meetings: who attended, and the minutes of the meeting (what was discussed, decisions, action items, next meeting). It covers all 20 FPOs in the NABARD-2, SFAC-1, SFAC-2 and SFAC-3 clusters. It works offline at meetings and syncs whenever the phone is online. The interface is available in English and Tamil.
+FIG organizers use this app on their phones to record Farmer Interest Group meetings: who attended, and the minutes of the meeting (what was discussed, decisions, action items, next meeting). It covers all 20 FPOs in the NABARD-2, SFAC-1, SFAC-2 and SFAC-3 clusters. It works offline at meetings and syncs whenever the phone is online. The interface is in English plus the FPO's own language: **Kannada** for the NABARD-2 FPOs in Karnataka, and **Tamil** for the others.
 
 **App:** https://sankalp.life/sulur-fig/
 
@@ -74,5 +74,6 @@ When code is pushed to `main`, `.github/workflows/pages.yml` builds the app and 
 | `src/sync.rs` + `src/gh.rs` | Offline-first sync over the GitHub REST API (reads only the phone's FPO folder) |
 | `src/state.rs` | App state, with each FPO's data stored separately on the phone; setup links |
 | `src/views/` | Screens: setup, dashboard, meeting (attendance), minutes, farmers, settings, dialogs |
-| `src/i18n.rs` | Tamil dates, topics and categories. Other UI text is inline, as `st.tx("English", "தமிழ்")` |
+| `src/i18n.rs` | Languages; Tamil/Kannada dates, topics and categories. UI text is inline, as `st.tx("English", "தமிழ்")` |
+| `src/kn.rs` | Kannada text, keyed by the English string. `cargo test` fails if any UI text has no Kannada |
 | `scripts/extract_fpos.py` | Master sheets → private data repository (allow-listed columns only) |

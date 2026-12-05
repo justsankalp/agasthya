@@ -3,7 +3,7 @@ use leptos::prelude::*;
 use std::sync::Arc;
 
 use super::{folio_label, icon};
-use crate::i18n::{category_label, fmt_date, rel_day, topic_label, Lang};
+use crate::i18n::{category_label, fmt_date, pick, rel_day, topic_label};
 use crate::model::{short_fig, Farmer, TOPICS};
 use crate::search::{norm, search, Idx};
 use crate::state::{use_st, Dialog};
@@ -88,11 +88,13 @@ fn NewMeeting(preset: Option<String>) -> impl IntoView {
                 let g2 = g.clone();
                 let n = dir.members(g).len();
                 let lm = last_met(g);
-                let line1 = if lang == Lang::Ta { format!("{n} உறுப்பினர்கள்") } else { format!("{n} members") };
-                let line2 = match (lm, lang) {
-                    (Some(d), Lang::Ta) => format!("{} சந்திப்பு", rel_day(lang, &d)),
-                    (Some(d), Lang::En) => format!("met {}", rel_day(lang, &d)),
-                    (None, _) => st.tx("not met yet", "சந்திக்கவில்லை").to_string(),
+                let line1 = pick(lang, format!("{n} members"), format!("{n} உறுப்பினர்கள்"), format!("{n} ಸದಸ್ಯರು"));
+                let line2 = match lm {
+                    Some(d) => {
+                        let r = rel_day(lang, &d);
+                        pick(lang, format!("met {r}"), format!("{r} சந்திப்பு"), format!("{r} ಸಭೆ"))
+                    }
+                    None => st.tx("not met yet", "சந்திக்கவில்லை").to_string(),
                 };
                 view! {
                     <button
@@ -269,7 +271,7 @@ fn NewFarmer(meeting: String, prefill: String) -> impl IntoView {
         st.set_present(&m, &fid, true);
         st.meeting_q.set(String::new());
         st.dialog.set(None);
-        st.notify(if st.is_ta() { format!("வருகை பதிவு: {nm}") } else { format!("Marked present: {nm}") }, None);
+        st.notify(st.pick(format!("Marked present: {nm}"), format!("வருகை பதிவு: {nm}"), format!("ಹಾಜರಿ ಗುರುತಿಸಲಾಗಿದೆ: {nm}")), None);
     };
 
     let submit = move |ev: leptos::ev::SubmitEvent| {
@@ -319,7 +321,10 @@ fn NewFarmer(meeting: String, prefill: String) -> impl IntoView {
         st.set_present(&meeting.get_value(), &fid, true);
         st.meeting_q.set(String::new());
         st.dialog.set(None);
-        st.notify(if st.is_ta() { format!("{n} சேர்க்கப்பட்டு வருகை பதிவானது") } else { format!("Added {n} and marked present") }, None);
+        st.notify(
+            st.pick(format!("Added {n} and marked present"), format!("{n} சேர்க்கப்பட்டு வருகை பதிவானது"), format!("{n} ಸೇರಿಸಲಾಗಿದೆ, ಹಾಜರಿ ಗುರುತಿಸಲಾಗಿದೆ")),
+            None,
+        );
     };
 
     view! {
@@ -493,7 +498,7 @@ fn Profile(id: String) -> impl IntoView {
             (st.tx("Age", "வயது"), f.age.map(|a| a.to_string()).unwrap_or_default()),
             (
                 st.tx("Land", "நிலம்"),
-                f.acres.map(|a| if lang == Lang::Ta { format!("{a} ஏக்கர்") } else { format!("{a} acres") }).unwrap_or_default(),
+                f.acres.map(|a| pick(lang, format!("{a} acres"), format!("{a} ஏக்கர்"), format!("{a} ಎಕರೆ"))).unwrap_or_default(),
             ),
             (st.tx("Category", "வகை"), category_label(lang, &f.category)),
             (st.tx("Joined FPO", "FPO-வில் சேர்ந்தது"), f.joined.as_deref().map(|d| fmt_date(lang, d)).unwrap_or_default()),
@@ -509,7 +514,7 @@ fn Profile(id: String) -> impl IntoView {
         let mut ms: Vec<_> = st.meetings.with(|ms| ms.iter().filter(|m| !m.deleted && m.is_present(&fid)).cloned().collect());
         ms.sort_by(|a, b| b.date.cmp(&a.date));
         let n = ms.len();
-        let label = if lang == Lang::Ta { format!("கலந்துகொண்ட கூட்டங்கள் ({n})") } else { format!("Meetings attended ({n})") };
+        let label = pick(lang, format!("Meetings attended ({n})"), format!("கலந்துகொண்ட கூட்டங்கள் ({n})"), format!("ಹಾಜರಾದ ಸಭೆಗಳು ({n})"));
         let body = if ms.is_empty() {
             view! { <p class="muted">{st.tx("No meetings attended yet.", "இதுவரை எந்தக் கூட்டத்திலும் கலந்துகொள்ளவில்லை.")}</p> }.into_any()
         } else {

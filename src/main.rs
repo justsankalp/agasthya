@@ -1,5 +1,6 @@
 mod gh;
 mod i18n;
+mod kn;
 mod model;
 mod search;
 mod state;

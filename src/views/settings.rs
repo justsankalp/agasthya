@@ -1,7 +1,7 @@
 use leptos::prelude::*;
 
 use super::{icon, LangToggle, Topbar};
-use crate::i18n::{fmt_date, Lang};
+use crate::i18n::{fmt_date, pick};
 use crate::model::DEFAULT_REPO;
 use crate::state::{use_st, SyncState};
 use crate::util::{self, download, today};
@@ -48,11 +48,12 @@ pub fn SettingsView() -> impl IntoView {
         format!("{origin}{path}#key={}&fpo={}", String::from(js_sys::encode_uri_component(&token)), st.fpo_id())
     };
     let share_link = move |_| {
-        let msg = if st.is_ta() {
-            format!("FIG கூட்டங்கள் செயலி – {} FPO.\nஇந்த இணைப்பைத் திறந்து உங்கள் பெயரை உள்ளிடவும் (வேறு யாருடனும் பகிர வேண்டாம்):\n{}", st.fpo_name(), setup_link())
-        } else {
-            format!("FIG meetings app – {} FPO.\nOpen this link and enter your name (please don't forward it):\n{}", st.fpo_name(), setup_link())
-        };
+        let (fpo, link) = (st.fpo_name(), setup_link());
+        let msg = st.pick(
+            format!("FIG meetings app – {fpo} FPO.\nOpen this link and enter your name (please don't forward it):\n{link}"),
+            format!("FIG கூட்டங்கள் செயலி – {fpo} FPO.\nஇந்த இணைப்பைத் திறந்து உங்கள் பெயரை உள்ளிடவும் (வேறு யாருடனும் பகிர வேண்டாம்):\n{link}"),
+            format!("FIG ಸಭೆಗಳ ಆ್ಯಪ್ – {fpo} FPO.\nಈ ಲಿಂಕ್ ತೆರೆದು ನಿಮ್ಮ ಹೆಸರನ್ನು ನಮೂದಿಸಿ (ಬೇರೆಯವರಿಗೆ ಕಳುಹಿಸಬೇಡಿ):\n{link}"),
+        );
         util::share_text("FIG meetings", &msg);
     };
     let copy_link = move |_| {
@@ -65,7 +66,7 @@ pub fn SettingsView() -> impl IntoView {
         let pend = st.pending_count();
         let last = st.last_sync.get().map(|t| {
             let d = fmt_date(lang, &t[..10.min(t.len())]);
-            if lang == Lang::Ta { format!("கடைசி ஒத்திசைவு: {d}") } else { format!("Last synced {d}") }
+            pick(lang, format!("Last synced {d}"), format!("கடைசி ஒத்திசைவு: {d}"), format!("ಕೊನೆಯ ಸಿಂಕ್: {d}"))
         });
         let state_line = match st.sync.get() {
             SyncState::NoKey => st.tx("Sync is off. Add the access key below.", "ஒத்திசைவு இல்லை. கீழே சாவியைச் சேர்க்கவும்.").to_string(),
@@ -74,10 +75,14 @@ pub fn SettingsView() -> impl IntoView {
             SyncState::Error(e) => format!("{} {e}", st.tx("Sync failed:", "ஒத்திசைவு தோல்வி:")),
             SyncState::Done => st.tx("Connected to the private data repository.", "தனிப்பட்ட தரவுக் களஞ்சியத்துடன் இணைக்கப்பட்டுள்ளது.").to_string(),
         };
-        let pend_line = match (pend, lang) {
-            (0, _) => st.tx("Everything is synced.", "அனைத்தும் ஒத்திசைந்தன.").to_string(),
-            (n, Lang::Ta) => format!("{n} மாற்றங்கள் ஒத்திசைக்கக் காத்திருக்கின்றன."),
-            (n, Lang::En) => format!("{n} changes waiting to sync."),
+        let pend_line = match pend {
+            0 => st.tx("Everything is synced.", "அனைத்தும் ஒத்திசைந்தன.").to_string(),
+            n => pick(
+                lang,
+                format!("{n} changes waiting to sync."),
+                format!("{n} மாற்றங்கள் ஒத்திசைக்கக் காத்திருக்கின்றன."),
+                format!("{n} ಬದಲಾವಣೆಗಳು ಸಿಂಕ್‌ಗಾಗಿ ಕಾಯುತ್ತಿವೆ."),
+            ),
         };
         view! {
             <ul class="status">
@@ -118,11 +123,8 @@ pub fn SettingsView() -> impl IntoView {
                         <p class="muted">
                             {move || {
                                 let i = st.fpo_info().unwrap_or_default();
-                                if st.is_ta() {
-                                    format!("{} · {} · {} விவசாயிகள்", st.fpo_name(), i.cluster, st.dir.with(|d| d.all.len()))
-                                } else {
-                                    format!("{} · {} · {} farmers", st.fpo_name(), i.cluster, st.dir.with(|d| d.all.len()))
-                                }
+                                let (f, c, n) = (st.fpo_name(), i.cluster, st.dir.with(|d| d.all.len()));
+                                st.pick(format!("{f} · {c} · {n} farmers"), format!("{f} · {c} · {n} விவசாயிகள்"), format!("{f} · {c} · {n} ರೈತರು"))
                             }}
                         </p>
                     </div>
