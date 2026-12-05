@@ -5,7 +5,10 @@
 // or the old version stays. The page then reloads itself onto the new version (see index.html).
 // Only same-origin GET requests are handled; GitHub API calls always go to the network.
 const VERSION = '__BUILD__';
-const CACHE = 'fig-' + VERSION;
+// Other apps on sankalp.life share this browser cache storage, so only this app's caches
+// ("fig-…", the prefix since the first version) are ever deleted.
+const PREFIX = 'fig-';
+const CACHE = PREFIX + VERSION;
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
@@ -33,7 +36,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) if (k.startsWith(PREFIX) && k !== CACHE) await caches.delete(k);
     await self.clients.claim();
   })());
 });
