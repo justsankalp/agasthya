@@ -443,7 +443,12 @@ pub fn Home() -> impl IntoView {
         <main class="wrap">
             <section class="hero">
                 <div>
-                    <h1>{move || format!("{} FPO", st.fpo_name())}</h1>
+                    <h1>
+                        {move || format!("{} FPO", st.fpo_name())}
+                        <button type="button" class="linkbtn" on:click=move |_| st.picking_fpo.set(true)>
+                            {move || st.tx("Change", "மாற்று")}
+                        </button>
+                    </h1>
                     <p class="lede">
                         {move || {
                             let n = st.dir.with(|d| d.all.len());

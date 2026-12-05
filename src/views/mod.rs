@@ -67,10 +67,11 @@ pub fn App() -> impl IntoView {
 
     // setup steps: who + access key, then which FPO, then its member list must be on the phone
     let stage = Memo::new(move |_| {
-        let (no_name, no_key) = st.settings.with(|s| (s.organizer.trim().is_empty(), s.token.trim().is_empty()));
+        let (no_name, no_key, chosen) =
+            st.settings.with(|s| (s.organizer.trim().is_empty(), s.token.trim().is_empty(), s.fpo_chosen));
         if no_name || no_key {
             0
-        } else if st.fpo_id().is_empty() || st.picking_fpo.get() {
+        } else if st.fpo_id().is_empty() || !chosen || st.picking_fpo.get() {
             1
         } else if st.roster.with(|r| r.is_empty()) {
             2

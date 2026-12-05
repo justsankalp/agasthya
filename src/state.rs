@@ -228,6 +228,7 @@ impl AppState {
         }
         let mut s = self.settings.get_untracked();
         s.fpo = id.to_string();
+        s.fpo_chosen = true;
         if s.lang != Lang::En {
             if let Some(f) = self.fpos.with_untracked(|v| v.iter().find(|f| f.id == id).cloned()) {
                 s.lang = Lang::local_for(&f.cluster);
@@ -239,6 +240,13 @@ impl AppState {
             let _ = w.location().replace(&format!("{path}#/"));
             let _ = w.location().reload();
         }
+    }
+
+    /// Keep the current FPO (the organizer confirmed the suggested one).
+    pub fn confirm_fpo(&self) {
+        self.settings.update(|s| s.fpo_chosen = true);
+        util::save(K_SETTINGS, &self.settings.get_untracked());
+        self.picking_fpo.set(false);
     }
 
     pub fn lang(&self) -> Lang {

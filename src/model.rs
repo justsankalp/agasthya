@@ -261,13 +261,17 @@ pub struct Settings {
     /// The FPO this phone works with (id from the index).
     #[serde(default)]
     pub fpo: String,
+    /// The organizer picked the FPO themselves. A setup link or the move from the Sulur-only
+    /// version only suggests one, so the FPO list is still shown once.
+    #[serde(default)]
+    pub fpo_chosen: bool,
 }
 
 pub const DEFAULT_REPO: &str = "justsankalp/fpo-fig-data";
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { organizer: String::new(), token: String::new(), repo: DEFAULT_REPO.into(), lang: Lang::En, fpo: String::new() }
+        Settings { organizer: String::new(), token: String::new(), repo: DEFAULT_REPO.into(), lang: Lang::En, fpo: String::new(), fpo_chosen: false }
     }
 }
 

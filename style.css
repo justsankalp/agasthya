@@ -450,3 +450,9 @@ details.adv[open] summary { margin-bottom: 10px; }
   max-width: calc(100vw - 32px);
 }
 @media print { .updatebar { display: none; } }
+
+/* "Change" next to the FPO name, and the suggested FPO on the picker */
+.linkbtn { border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600;
+  padding: 4px 6px; margin-left: 6px; vertical-align: middle; cursor: pointer; text-decoration: underline; }
+.suggest { margin-bottom: 16px; }
+.suggest .btn { width: 100%; }

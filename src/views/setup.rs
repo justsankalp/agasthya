@@ -154,14 +154,18 @@ pub fn PickFpo() -> impl IntoView {
     let st = use_st();
     let q = RwSignal::new(String::new());
     let current = st.fpo_id();
-    let has_current = !current.is_empty();
+    // already chosen (opened from Settings): offer Cancel; only suggested (setup link, older
+    // version): offer to continue with it
+    let chosen = st.settings.with_untracked(|s| s.fpo_chosen);
+    let has_current = !current.is_empty() && chosen;
+    let suggested = !current.is_empty() && !chosen;
     if st.fpos.with_untracked(Vec::is_empty) {
         crate::sync::request(st);
     }
     let pick = move |f: FpoInfo| {
         let cur = st.fpo_id();
         if f.id == cur {
-            st.picking_fpo.set(false);
+            st.confirm_fpo();
             return;
         }
         let pend = st.pending_count_untracked();
@@ -241,6 +245,32 @@ pub fn PickFpo() -> impl IntoView {
                     "இந்த FPO-வின் விவசாயிகள் பட்டியல் மட்டுமே கைபேசியில் இருக்கும். பின்னர் அமைப்புகளில் மாற்றலாம்.",
                 )}
             </p>
+            {suggested
+                .then(|| {
+                    view! {
+                        <div class="card stack suggest">
+                            <p class="muted">
+                                {move || st.tx("Suggested by your setup link or earlier use of this app:", "உங்கள் அமைவு இணைப்பு அல்லது இந்தச் செயலியின் முந்தைய பயன்பாட்டின்படி பரிந்துரை:")}
+                            </p>
+                            <button type="button" class="btn primary" on:click=move |_| st.confirm_fpo()>
+                                {move || {
+                                    let n = st.fpo_name();
+                                    st.pick(format!("Continue with {n} FPO"), format!("{n} FPO உடன் தொடர்"), format!("{n} FPO ನೊಂದಿಗೆ ಮುಂದುವರಿಸಿ"))
+                                }}
+                            </button>
+                            <p class="muted">
+                                {move || {
+                                    let n2 = st.fpo_name();
+                                    st.pick(
+                                    format!("Not {n2}? Choose your FPO below."),
+                                    format!("{n2} இல்லையா? கீழே உங்கள் FPO-வைத் தேர்ந்தெடுக்கவும்."),
+                                    format!("{n2} ಅಲ್ಲವೇ? ಕೆಳಗೆ ನಿಮ್ಮ FPO ಆಯ್ಕೆ ಮಾಡಿ."),
+                                    )
+                                }}
+                            </p>
+                        </div>
+                    }
+                })}
             <label class="search">
                 {icon("search")}
                 <input
