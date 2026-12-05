@@ -2,7 +2,7 @@
 
 FIG organizers use this app on their phones to record Farmer Interest Group meetings: who attended, and the minutes of the meeting (what was discussed, decisions, action items, next meeting). It covers all 20 FPOs in the NABARD-2, SFAC-1, SFAC-2 and SFAC-3 clusters. It works offline at meetings and syncs whenever the phone is online. The interface is in English plus the FPO's own language: **Kannada** for the NABARD-2 FPOs in Karnataka, and **Tamil** for the others.
 
-**App:** https://sankalp.life/sulur-fig/
+**App:** https://sankalp.life/agasthya/
 
 **This repository holds only the app's code, and no farmer data.** Farmer names, mobile numbers, villages, attendance and minutes are kept in a separate **private** repository. The app can read that repository only with an access key.
 
