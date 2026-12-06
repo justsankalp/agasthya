@@ -71,7 +71,7 @@ pub fn App() -> impl IntoView {
             st.settings.with(|s| (s.organizer.trim().is_empty(), s.token.trim().is_empty(), s.fpo_chosen));
         if no_name || no_key {
             0
-        } else if st.fpo_id().is_empty() || !chosen || st.picking_fpo.get() {
+        } else if st.fpo_id().is_empty() || !chosen || (st.picking_fpo.get() && !st.locked()) {
             1
         } else if st.roster.with(|r| r.is_empty()) {
             2

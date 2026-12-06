@@ -265,13 +265,17 @@ pub struct Settings {
     /// version only suggests one, so the FPO list is still shown once.
     #[serde(default)]
     pub fpo_chosen: bool,
+    /// Set up from an organizer's setup link: this phone works with that one FPO only and cannot
+    /// switch (the coordinator's own phone, set up without a link, can).
+    #[serde(default)]
+    pub fpo_locked: bool,
 }
 
 pub const DEFAULT_REPO: &str = "justsankalp/fpo-fig-data";
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { organizer: String::new(), token: String::new(), repo: DEFAULT_REPO.into(), lang: Lang::En, fpo: String::new(), fpo_chosen: false }
+        Settings { organizer: String::new(), token: String::new(), repo: DEFAULT_REPO.into(), lang: Lang::En, fpo: String::new(), fpo_chosen: false, fpo_locked: false }
     }
 }
 
@@ -309,8 +313,46 @@ pub fn nat_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     ca.len().cmp(&cb.len())
 }
 
+/// Setup links carry the access key and the FPO scrambled (`#join=…`), so the key is not visible
+/// in the link and can't simply be copied out of it. This is not encryption: it only keeps the
+/// key out of sight of organizers, whose phones are locked to their FPO.
+const INVITE_MASK: &[u8] = b"agasthya-fig-meetings";
+
+fn mask(bytes: &mut [u8]) {
+    for (i, b) in bytes.iter_mut().enumerate() {
+        *b ^= INVITE_MASK[i % INVITE_MASK.len()].wrapping_add((i / INVITE_MASK.len()) as u8);
+    }
+}
+
+pub fn encode_invite(token: &str, fpo: &str) -> String {
+    use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+    let mut b = format!("{fpo}\n{token}").into_bytes();
+    mask(&mut b);
+    URL_SAFE_NO_PAD.encode(b)
+}
+
+/// (access key, FPO id)
+pub fn decode_invite(s: &str) -> Option<(String, String)> {
+    use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+    let mut b = URL_SAFE_NO_PAD.decode(s.trim()).ok()?;
+    mask(&mut b);
+    let text = String::from_utf8(b).ok()?;
+    let (fpo, token) = text.split_once('\n')?;
+    (!token.trim().is_empty() && !fpo.is_empty()).then(|| (token.trim().to_string(), fpo.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn invite_round_trip_hides_key() {
+        let tok = "github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz";
+        let s = super::encode_invite(tok, "nabard-2-madikeri");
+        assert!(!s.contains("github") && !s.contains("madikeri") && !s.contains("pat_"));
+        assert!(s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
+        assert_eq!(super::decode_invite(&s), Some((tok.to_string(), "nabard-2-madikeri".to_string())));
+        assert_eq!(super::decode_invite("garbage!"), None);
+    }
+
     use super::*;
 
     #[test]

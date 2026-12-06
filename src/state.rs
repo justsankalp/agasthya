@@ -38,23 +38,34 @@ fn migrate_v1() {
     }
 }
 
-/// A setup link (`…/#key=<token>`) fills in the access key, then is wiped from the address bar.
+/// A setup link fills in the access key and locks the phone to its FPO, then is wiped from the
+/// address bar. Current links are `#join=<scrambled key + FPO>`; links sent before that were
+/// `#key=<token>&fpo=<id>` and still work.
 fn take_setup_link(settings: &mut Settings) -> bool {
     let Some(w) = web_sys::window() else { return false };
     let hash = w.location().hash().unwrap_or_default();
-    let Some(rest) = hash.strip_prefix("#key=") else { return false };
-    let mut parts = rest.split('&');
-    let token = js_sys::decode_uri_component(parts.next().unwrap_or("")).map(String::from).unwrap_or_default();
-    if token.trim().is_empty() {
+    let (token, fpo) = if let Some(blob) = hash.strip_prefix("#join=") {
+        match crate::model::decode_invite(blob) {
+            Some(v) => v,
+            None => return false,
+        }
+    } else if let Some(rest) = hash.strip_prefix("#key=") {
+        let mut parts = rest.split('&');
+        let token = js_sys::decode_uri_component(parts.next().unwrap_or("")).map(String::from).unwrap_or_default();
+        let fpo = parts.find_map(|p| p.strip_prefix("fpo=")).unwrap_or_default().to_string();
+        (token.trim().to_string(), fpo)
+    } else {
+        return false;
+    };
+    if token.is_empty() {
         return false;
     }
-    settings.token = token.trim().to_string();
-    for p in parts {
-        if let Some(f) = p.strip_prefix("fpo=") {
-            if settings.fpo.is_empty() {
-                settings.fpo = f.to_string();
-            }
-        }
+    settings.token = token;
+    // an organizer's link: this phone works with that FPO only
+    if !fpo.is_empty() {
+        settings.fpo = fpo;
+        settings.fpo_chosen = true;
+        settings.fpo_locked = true;
     }
     if let Ok(h) = w.history() {
         let path = w.location().pathname().unwrap_or_default();
@@ -220,6 +231,9 @@ impl AppState {
 
     /// Work with another FPO. Its data is kept apart, so the page simply reloads.
     pub fn switch_fpo(&self, id: &str) {
+        if self.locked() {
+            return;
+        }
         let old = self.fpo.get_value();
         // the old roster can always be downloaded again; drop it to save space if nothing is waiting to upload
         if !old.is_empty() && old != id && self.pending_count_untracked() == 0 {
@@ -240,6 +254,21 @@ impl AppState {
             let _ = w.location().replace(&format!("{path}#/"));
             let _ = w.location().reload();
         }
+    }
+
+    /// Set up from an organizer's setup link: this phone stays with its one FPO.
+    pub fn locked(&self) -> bool {
+        self.settings.with(|s| s.fpo_locked)
+    }
+
+    /// The coordinator unlocks a phone (e.g. after opening an organizer's link on their own phone)
+    /// by typing the access key. Returns false if the key does not match.
+    pub fn unlock_fpos(&self, typed_key: &str) -> bool {
+        let ok = self.settings.with_untracked(|s| !s.token.is_empty() && s.token == typed_key.trim());
+        if ok {
+            self.settings.update(|s| s.fpo_locked = false);
+        }
+        ok
     }
 
     /// Keep the current FPO (the organizer confirmed the suggested one).

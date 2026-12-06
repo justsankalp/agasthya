@@ -20,6 +20,21 @@ pub fn SettingsView() -> impl IntoView {
     let key = RwSignal::new(key0);
     let repo = RwSignal::new(repo0);
     let show_key = RwSignal::new(false);
+    // which FPO a new organizer's setup link is for (the coordinator can pick any)
+    let link_fpo = RwSignal::new(st.fpo_id());
+    let unlock_key = RwSignal::new(String::new());
+    let unlock = move |_| {
+        if st.unlock_fpos(&unlock_key.get_untracked()) {
+            unlock_key.set(String::new());
+            st.notify(st.tx("All FPOs unlocked on this phone", "இந்த கைபேசியில் அனைத்து FPO-களும் திறக்கப்பட்டன").to_string(), None);
+        } else {
+            st.notify(st.tx("That is not this phone's access key", "இது இந்த கைபேசியின் அணுகல் சாவி அல்ல").to_string(), None);
+        }
+    };
+    let link_fpo_name = move || {
+        let id = if st.locked() { st.fpo_id() } else { link_fpo.get_untracked() };
+        st.fpos.with_untracked(|v| v.iter().find(|f| f.id == id).map(|f| f.name.clone())).unwrap_or_else(|| st.fpo_name())
+    };
 
     let save_name = move |ev: leptos::ev::SubmitEvent| {
         ev.prevent_default();
@@ -51,10 +66,12 @@ pub fn SettingsView() -> impl IntoView {
         let w = window();
         let (origin, path) = (w.location().origin().unwrap_or_default(), w.location().pathname().unwrap_or_default());
         let token = st.settings.with_untracked(|s| s.token.clone());
-        format!("{origin}{path}#key={}&fpo={}", String::from(js_sys::encode_uri_component(&token)), st.fpo_id())
+        // an organizer's phone can only invite people to its own FPO
+        let fpo = if st.locked() { st.fpo_id() } else { link_fpo.get_untracked() };
+        format!("{origin}{path}#join={}", crate::model::encode_invite(&token, &fpo))
     };
     let share_link = move |_| {
-        let (fpo, link) = (st.fpo_name(), setup_link());
+        let (fpo, link) = (link_fpo_name(), setup_link());
         let msg = st.pick(
             format!("FIG meetings app – {fpo} FPO.\nOpen this link and enter your name (please don't forward it):\n{link}"),
             format!("FIG கூட்டங்கள் செயலி – {fpo} FPO.\nஇந்த இணைப்பைத் திறந்து உங்கள் பெயரை உள்ளிடவும் (வேறு யாருடனும் பகிர வேண்டாம்):\n{link}"),
@@ -134,10 +151,20 @@ pub fn SettingsView() -> impl IntoView {
                             }}
                         </p>
                     </div>
-                    <button type="button" class="btn sm" on:click=move |_| st.picking_fpo.set(true)>
-                        {move || st.tx("Change FPO", "FPO-வை மாற்று")}
-                    </button>
+                    <Show when=move || !st.locked()>
+                        <button type="button" class="btn sm" on:click=move |_| st.picking_fpo.set(true)>
+                            {move || st.tx("Change FPO", "FPO-வை மாற்று")}
+                        </button>
+                    </Show>
                 </div>
+                <Show when=move || st.locked()>
+                    <p class="muted">
+                        {move || st.tx(
+                            "This phone was set up with a setup link and works with this FPO only.",
+                            "இந்த கைபேசி அமைவு இணைப்பின் மூலம் அமைக்கப்பட்டது; இந்த FPO-வுடன் மட்டுமே செயல்படும்.",
+                        )}
+                    </p>
+                </Show>
             </section>
 
             <form class="card stack" on:submit=save_sync>
@@ -149,46 +176,97 @@ pub fn SettingsView() -> impl IntoView {
                     </button>
                 </div>
                 {status}
-                <label class="fld">
-                    <span>{move || st.tx("Access key", "அணுகல் சாவி")}</span>
-                    <div class="inp-row">
-                        <input
-                            class="inp"
-                            type=move || if show_key.get() { "text" } else { "password" }
-                            autocomplete="off"
-                            spellcheck="false"
-                            prop:value=move || key.get()
-                            on:input=move |ev| key.set(event_target_value(&ev))
-                        />
-                        <button type="button" class="btn" on:click=move |_| show_key.update(|v| *v = !*v)>
-                            {move || if show_key.get() { st.tx("Hide", "மறை") } else { st.tx("Show", "காட்டு") }}
-                        </button>
-                    </div>
-                    <span class="hint">
-                        {move || st.tx(
-                            "A GitHub fine-grained token with Contents: read & write on the private data repository only. If a phone is lost, revoke the token on GitHub and share a new one.",
-                            "தனிப்பட்ட தரவுக் களஞ்சியத்தில் மட்டும் Contents: read & write அனுமதி கொண்ட GitHub token. கைபேசி தொலைந்தால் GitHub-இல் token-ஐ ரத்து செய்து புதியதைப் பகிரவும்.",
-                        )}
-                    </span>
-                </label>
-                <details class="adv">
-                    <summary>{move || st.tx("Advanced", "மேம்பட்டவை")}</summary>
+                <Show
+                    when=move || !st.locked()
+                    fallback=move || {
+                        view! {
+                            <details class="adv">
+                                <summary>{move || st.tx("Coordinator", "தலைமை ஒருங்கிணைப்பாளர்")}</summary>
+                                <p class="muted">
+                                    {move || st.tx(
+                                        "To use all FPOs on this phone, enter the access key.",
+                                        "இந்த கைபேசியில் அனைத்து FPO-களையும் பயன்படுத்த, அணுகல் சாவியை உள்ளிடவும்.",
+                                    )}
+                                </p>
+                                <div class="inp-row">
+                                    <input
+                                        class="inp"
+                                        type="password"
+                                        autocomplete="off"
+                                        spellcheck="false"
+                                        aria-label=move || st.tx("Access key", "அணுகல் சாவி")
+                                        prop:value=move || unlock_key.get()
+                                        on:input=move |ev| unlock_key.set(event_target_value(&ev))
+                                    />
+                                    <button type="button" class="btn" on:click=unlock>
+                                        {move || st.tx("Unlock", "திற")}
+                                    </button>
+                                </div>
+                            </details>
+                        }
+                    }
+                >
                     <label class="fld">
-                        <span>{move || st.tx("Data repository", "தரவுக் களஞ்சியம்")}</span>
-                        <input class="inp" autocomplete="off" spellcheck="false" prop:value=move || repo.get() on:input=move |ev| repo.set(event_target_value(&ev)) />
+                        <span>{move || st.tx("Access key", "அணுகல் சாவி")}</span>
+                        <div class="inp-row">
+                            <input
+                                class="inp"
+                                type=move || if show_key.get() { "text" } else { "password" }
+                                autocomplete="off"
+                                spellcheck="false"
+                                prop:value=move || key.get()
+                                on:input=move |ev| key.set(event_target_value(&ev))
+                            />
+                            <button type="button" class="btn" on:click=move |_| show_key.update(|v| *v = !*v)>
+                                {move || if show_key.get() { st.tx("Hide", "மறை") } else { st.tx("Show", "காட்டு") }}
+                            </button>
+                        </div>
+                        <span class="hint">
+                            {move || st.tx(
+                                "A GitHub fine-grained token with Contents: read & write on the private data repository only. If a phone is lost, revoke the token on GitHub and share a new one.",
+                                "தனிப்பட்ட தரவுக் களஞ்சியத்தில் மட்டும் Contents: read & write அனுமதி கொண்ட GitHub token. கைபேசி தொலைந்தால் GitHub-இல் token-ஐ ரத்து செய்து புதியதைப் பகிரவும்.",
+                            )}
+                        </span>
                     </label>
-                </details>
-                <div class="row-end">
-                    <button type="submit" class="btn primary">{move || st.tx("Save & sync", "சேமித்து ஒத்திசை")}</button>
-                </div>
+                    <details class="adv">
+                        <summary>{move || st.tx("Advanced", "மேம்பட்டவை")}</summary>
+                        <label class="fld">
+                            <span>{move || st.tx("Data repository", "தரவுக் களஞ்சியம்")}</span>
+                            <input class="inp" autocomplete="off" spellcheck="false" prop:value=move || repo.get() on:input=move |ev| repo.set(event_target_value(&ev)) />
+                        </label>
+                    </details>
+                </Show>
+                <Show when=move || !st.locked()>
+                    <div class="row-end">
+                        <button type="submit" class="btn primary">{move || st.tx("Save & sync", "சேமித்து ஒத்திசை")}</button>
+                    </div>
+                </Show>
             </form>
 
             <section class="card stack">
                 <h2>{move || st.tx("Add another organizer", "மற்றொரு ஒருங்கிணைப்பாளரைச் சேர்")}</h2>
+                <Show when=move || !st.locked()>
+                    <label class="fld">
+                        <span>{move || st.tx("Link for which FPO", "எந்த FPO-வுக்கான இணைப்பு")}</span>
+                        <select class="inp" on:change=move |ev| link_fpo.set(event_target_value(&ev))>
+                            {move || {
+                                let cur = link_fpo.get_untracked();
+                                st.fpos
+                                    .get()
+                                    .into_iter()
+                                    .map(|f| {
+                                        let sel = f.id == cur;
+                                        view! { <option value=f.id.clone() selected=sel>{format!("{} · {}", f.name, f.cluster)}</option> }
+                                    })
+                                    .collect_view()
+                            }}
+                        </select>
+                    </label>
+                </Show>
                 <p class="muted">
                     {move || st.tx(
-                        "Send them a setup link: it opens the app with the access key and this FPO filled in. Anyone with the link can see and change farmer details, so send it only to organizers, one to one.",
-                        "அமைவு இணைப்பை அனுப்பவும்: அது அணுகல் சாவி, இந்த FPO இரண்டையும் நிரப்பிச் செயலியைத் திறக்கும். இணைப்பு உள்ள எவரும் விவசாயிகளின் விவரங்களைப் பார்க்கவும் மாற்றவும் முடியும்; எனவே ஒருங்கிணைப்பாளர்களுக்கு மட்டும் தனித்தனியாக அனுப்பவும்.",
+                        "Send them a setup link. Their phone will work with this one FPO only, and they cannot switch to other FPOs. Anyone with the link can see and change this FPO's farmer details, so send it only to organizers, one to one.",
+                        "அமைவு இணைப்பை அனுப்பவும். அவர்களின் கைபேசி இந்த ஒரு FPO-வுடன் மட்டுமே செயல்படும்; பிற FPO-களுக்கு மாற முடியாது. இணைப்பு உள்ள எவரும் இந்த FPO-வின் விவசாயிகள் விவரங்களைப் பார்க்கவும் மாற்றவும் முடியும்; எனவே ஒருங்கிணைப்பாளர்களுக்கு மட்டும் தனித்தனியாக அனுப்பவும்.",
                     )}
                 </p>
                 <div class="btnrow">

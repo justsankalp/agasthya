@@ -445,9 +445,11 @@ pub fn Home() -> impl IntoView {
                 <div>
                     <h1>
                         {move || format!("{} FPO", st.fpo_name())}
-                        <button type="button" class="linkbtn" on:click=move |_| st.picking_fpo.set(true)>
-                            {move || st.tx("Change", "மாற்று")}
-                        </button>
+                        <Show when=move || !st.locked()>
+                            <button type="button" class="linkbtn" on:click=move |_| st.picking_fpo.set(true)>
+                                {move || st.tx("Change", "மாற்று")}
+                            </button>
+                        </Show>
                     </h1>
                     <p class="lede">
                         {move || {
