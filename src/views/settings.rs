@@ -31,6 +31,7 @@ pub fn SettingsView() -> impl IntoView {
             st.notify(st.tx("That is not this phone's access key", "இது இந்த கைபேசியின் அணுகல் சாவி அல்ல").to_string(), None);
         }
     };
+    let all_link = move || !st.locked() && link_fpo.get() == crate::model::ALL_FPOS;
     let link_fpo_name = move || {
         let id = if st.locked() { st.fpo_id() } else { link_fpo.get_untracked() };
         st.fpos.with_untracked(|v| v.iter().find(|f| f.id == id).map(|f| f.name.clone())).unwrap_or_else(|| st.fpo_name())
@@ -72,11 +73,19 @@ pub fn SettingsView() -> impl IntoView {
     };
     let share_link = move |_| {
         let (fpo, link) = (link_fpo_name(), setup_link());
-        let msg = st.pick(
+        let msg = if link_fpo.get_untracked() == crate::model::ALL_FPOS && !st.locked() {
+            st.pick(
+                format!("FIG meetings app – master organizer, all FPOs.\nOpen this link and enter your name (please don't forward it):\n{link}"),
+                format!("FIG கூட்டங்கள் செயலி – தலைமை ஒருங்கிணைப்பாளர், அனைத்து FPO-களும்.\nஇந்த இணைப்பைத் திறந்து உங்கள் பெயரை உள்ளிடவும் (வேறு யாருடனும் பகிர வேண்டாம்):\n{link}"),
+                format!("FIG ಸಭೆಗಳ ಆ್ಯಪ್ – ಮುಖ್ಯ ಸಂಘಟಕರು, ಎಲ್ಲಾ FPO ಗಳು.\nಈ ಲಿಂಕ್ ತೆರೆದು ನಿಮ್ಮ ಹೆಸರನ್ನು ನಮೂದಿಸಿ (ಬೇರೆಯವರಿಗೆ ಕಳುಹಿಸಬೇಡಿ):\n{link}"),
+            )
+        } else {
+            st.pick(
             format!("FIG meetings app – {fpo} FPO.\nOpen this link and enter your name (please don't forward it):\n{link}"),
             format!("FIG கூட்டங்கள் செயலி – {fpo} FPO.\nஇந்த இணைப்பைத் திறந்து உங்கள் பெயரை உள்ளிடவும் (வேறு யாருடனும் பகிர வேண்டாம்):\n{link}"),
             format!("FIG ಸಭೆಗಳ ಆ್ಯಪ್ – {fpo} FPO.\nಈ ಲಿಂಕ್ ತೆರೆದು ನಿಮ್ಮ ಹೆಸರನ್ನು ನಮೂದಿಸಿ (ಬೇರೆಯವರಿಗೆ ಕಳುಹಿಸಬೇಡಿ):\n{link}"),
-        );
+            )
+        };
         util::share_text("FIG meetings", &msg);
     };
     let copy_link = move |_| {
@@ -249,6 +258,9 @@ pub fn SettingsView() -> impl IntoView {
                     <label class="fld">
                         <span>{move || st.tx("Link for which FPO", "எந்த FPO-வுக்கான இணைப்பு")}</span>
                         <select class="inp" on:change=move |ev| link_fpo.set(event_target_value(&ev))>
+                            <option value=crate::model::ALL_FPOS selected=move || link_fpo.get_untracked() == crate::model::ALL_FPOS>
+                                {move || st.tx("All FPOs (master organizer)", "அனைத்து FPO-களும் (தலைமை ஒருங்கிணைப்பாளர்)")}
+                            </option>
                             {move || {
                                 let cur = link_fpo.get_untracked();
                                 st.fpos
@@ -263,7 +275,15 @@ pub fn SettingsView() -> impl IntoView {
                         </select>
                     </label>
                 </Show>
-                <p class="muted">
+                <Show when=all_link>
+                    <p class="warnline">
+                        {move || st.tx(
+                            "This link opens ALL FPOs and lets the phone switch between them. Send it only to master organizers. It also unlocks a phone that was locked to one FPO, for example after testing an organizer's link.",
+                            "இந்த இணைப்பு அனைத்து FPO-களையும் திறக்கும்; கைபேசி அவற்றுக்கிடையே மாறலாம். தலைமை ஒருங்கிணைப்பாளர்களுக்கு மட்டும் அனுப்பவும். ஒரு FPO-வில் பூட்டப்பட்ட கைபேசியையும் (உதா. ஒருங்கிணைப்பாளர் இணைப்பைச் சோதித்த பிறகு) இது திறக்கும்.",
+                        )}
+                    </p>
+                </Show>
+                <p class="muted" class:hidden=all_link>
                     {move || st.tx(
                         "Send them a setup link. Their phone will work with this one FPO only, and they cannot switch to other FPOs. Anyone with the link can see and change this FPO's farmer details, so send it only to organizers, one to one.",
                         "அமைவு இணைப்பை அனுப்பவும். அவர்களின் கைபேசி இந்த ஒரு FPO-வுடன் மட்டுமே செயல்படும்; பிற FPO-களுக்கு மாற முடியாது. இணைப்பு உள்ள எவரும் இந்த FPO-வின் விவசாயிகள் விவரங்களைப் பார்க்கவும் மாற்றவும் முடியும்; எனவே ஒருங்கிணைப்பாளர்களுக்கு மட்டும் தனித்தனியாக அனுப்பவும்.",

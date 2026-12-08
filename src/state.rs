@@ -61,8 +61,11 @@ fn take_setup_link(settings: &mut Settings) -> bool {
         return false;
     }
     settings.token = token;
-    // an organizer's link: this phone works with that FPO only
-    if !fpo.is_empty() {
+    if fpo == crate::model::ALL_FPOS {
+        // a master organizer's link: all FPOs; also unlocks a phone locked by an organizer's link
+        settings.fpo_locked = false;
+    } else if !fpo.is_empty() {
+        // an organizer's link: this phone works with that FPO only
         settings.fpo = fpo;
         settings.fpo_chosen = true;
         settings.fpo_locked = true;

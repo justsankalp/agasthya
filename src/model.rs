@@ -324,6 +324,9 @@ fn mask(bytes: &mut [u8]) {
     }
 }
 
+/// The FPO value of a master organizer's (coordinator's) setup link: all FPOs, no lock.
+pub const ALL_FPOS: &str = "*";
+
 pub fn encode_invite(token: &str, fpo: &str) -> String {
     use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
     let mut b = format!("{fpo}\n{token}").into_bytes();
@@ -351,6 +354,8 @@ mod tests {
         assert!(s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
         assert_eq!(super::decode_invite(&s), Some((tok.to_string(), "nabard-2-madikeri".to_string())));
         assert_eq!(super::decode_invite("garbage!"), None);
+        let all = super::encode_invite(tok, super::ALL_FPOS);
+        assert_eq!(super::decode_invite(&all).map(|v| v.1), Some("*".to_string()));
     }
 
     use super::*;

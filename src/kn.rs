@@ -180,6 +180,8 @@ pub fn text(en: &str) -> Option<&'static str> {
         "Coordinator" => "ಸಂಯೋಜಕರು",
         "To use all FPOs on this phone, enter the access key." => "ಈ ಫೋನ್‌ನಲ್ಲಿ ಎಲ್ಲಾ FPO ಗಳನ್ನು ಬಳಸಲು, ಪ್ರವೇಶ ಕೀಯನ್ನು ನಮೂದಿಸಿ.",
         "Unlock" => "ಅನ್‌ಲಾಕ್",
+        "All FPOs (master organizer)" => "ಎಲ್ಲಾ FPO ಗಳು (ಮುಖ್ಯ ಸಂಘಟಕರು)",
+        "This link opens ALL FPOs and lets the phone switch between them. Send it only to master organizers. It also unlocks a phone that was locked to one FPO, for example after testing an organizer's link." => "ಈ ಲಿಂಕ್ ಎಲ್ಲಾ FPO ಗಳನ್ನು ತೆರೆಯುತ್ತದೆ ಮತ್ತು ಫೋನ್ ಅವುಗಳ ನಡುವೆ ಬದಲಿಸಬಹುದು. ಮುಖ್ಯ ಸಂಘಟಕರಿಗೆ ಮಾತ್ರ ಕಳುಹಿಸಿ. ಒಂದು FPO ಗೆ ಲಾಕ್ ಆದ ಫೋನ್ ಅನ್ನೂ (ಉದಾ. ಸಂಘಟಕರ ಲಿಂಕ್ ಪರೀಕ್ಷಿಸಿದ ನಂತರ) ಇದು ಅನ್‌ಲಾಕ್ ಮಾಡುತ್ತದೆ.",
         "All FPOs unlocked on this phone" => "ಈ ಫೋನ್‌ನಲ್ಲಿ ಎಲ್ಲಾ FPO ಗಳು ಅನ್‌ಲಾಕ್ ಆಗಿವೆ",
         "That is not this phone's access key" => "ಇದು ಈ ಫೋನ್‌ನ ಪ್ರವೇಶ ಕೀ ಅಲ್ಲ",
         "Share setup link" => "ಸೆಟಪ್ ಲಿಂಕ್ ಹಂಚಿಕೊಳ್ಳಿ",
