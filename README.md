@@ -1,8 +1,9 @@
 # FIG meetings · attendance and minutes for FPOs
 
-FIG organizers use this app on their phones to record Farmer Interest Group meetings: who attended, and the minutes of the meeting (what was discussed, decisions, action items, next meeting). It covers all 20 FPOs in the NABARD-2, SFAC-1, SFAC-2 and SFAC-3 clusters. It works offline at meetings and syncs whenever the phone is online. The interface is in English plus the FPO's own language: **Kannada** for the NABARD-2 FPOs in Karnataka, and **Tamil** for the others.
+FIG organizers use this app on their phones to record Farmer Interest Group meetings: who attended, and the minutes of the meeting (what was discussed, decisions, action items, next meeting). It covers all 24 FPOs in the NABARD-1, NABARD-2, SFAC-1, SFAC-2 and SFAC-3 clusters. It works offline at meetings and syncs whenever the phone is online. The interface is in English plus the FPO's own language: **Kannada** for the NABARD-2 FPOs in Karnataka, and **Tamil** for the others (including NABARD-1).
 
 **App:** https://sankalp.life/agasthya/
+**Master view (read only, all FPOs):** https://sankalp.life/agasthya/master/
 
 **This repository holds only the app's code, and no farmer data.** Farmer names, mobile numbers, villages, attendance and minutes are kept in a separate **private** repository. The app can read that repository only with an access key.
 
@@ -19,6 +20,10 @@ FIG organizers use this app on their phones to record Farmer Interest Group meet
 5. You don't need internet at the meeting. The chip at the top shows the sync status.
 
 Open action items from every meeting are listed on the dashboard and can be ticked off there.
+
+## For master organizers
+
+The **master view** shows every FPO at once: meetings, farmers reached, FIGs met and open action items per FPO, with each FPO's meetings, the FIGs that have not met yet, and each meeting's attendance and minutes. It cannot change anything. The coordinator sends the link from *Settings → Master view (read only)* in the app. For extra safety, give it its own access key with *Contents: read-only*.
 
 ## How the data is stored (private repository)
 
@@ -47,7 +52,7 @@ fpos/<fpo-id>/meetings/<date>_<fig>_<id>.json   one file per meeting: attendance
 
 ### Updating the farmer lists
 
-The extractor reads only allow-listed columns. Its output goes to the private repository, never to this one.
+The extractor reads only allow-listed columns. Its output goes to the private repository, never to this one. Put all the master workbooks (NABARD-1 = `02 FARMER MASTER.xlsx`, NABARD-2, SFAC-1/2/3) in one folder; for workbooks with several sheets per FPO, `SHEETS` in the script says which sheet to use.
 
 ```sh
 uv run --with openpyxl python scripts/extract_fpos.py ../fpos ../fpo-fig-data
@@ -74,6 +79,7 @@ When code is pushed to `main`, `.github/workflows/pages.yml` builds the app and 
 | `src/sync.rs` + `src/gh.rs` | Offline-first sync over the GitHub REST API (reads only the phone's FPO folder) |
 | `src/state.rs` | App state, with each FPO's data stored separately on the phone; setup links |
 | `src/views/` | Screens: setup, dashboard, meeting (attendance), minutes, farmers, settings, dialogs |
+| `src/master/` + `master/` | The read-only master view (a second app, `src/bin/master.rs`, served at `…/master/`) |
 | `src/i18n.rs` | Languages; Tamil/Kannada dates, topics and categories. UI text is inline, as `st.tx("English", "தமிழ்")` |
 | `src/kn.rs` | Kannada text, keyed by the English string. `cargo test` fails if any UI text has no Kannada |
 | `scripts/extract_fpos.py` | Master sheets → private data repository (allow-listed columns only) |

@@ -7,6 +7,7 @@ on:
     paths:
       - "src/**"
       - "index.html"
+      - "master/**"
       - "style.css"
       - "public/**"
       - "Cargo.toml"
@@ -43,6 +44,9 @@ jobs:
         run: |
           export APP_VERSION="${APP_VERSION::7}"
           trunk build --release --public-url "/${{ github.event.repository.name }}/"
+          # the master organizers' read-only view, served at …/master/
+          trunk build master/index.html --release --dist dist-master --public-url "/${{ github.event.repository.name }}/master/"
+          mv dist-master dist/master
           # a new version stamp makes phones notice the release and download it whole (see public/sw.js)
           sed -i "s/__BUILD__/${APP_VERSION}-${{ github.run_number }}/" dist/sw.js
           grep -q "__BUILD__" dist/sw.js && { echo "version stamp missing"; exit 1; } || true

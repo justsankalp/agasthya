@@ -7,7 +7,7 @@ use crate::state::{use_st, SyncState};
 use crate::util::{self, download, today};
 
 /// Set by the deploy workflow (short commit id); "dev" for local builds.
-const APP_VERSION: &str = match option_env!("APP_VERSION") {
+pub const APP_VERSION: &str = match option_env!("APP_VERSION") {
     Some(v) => v,
     None => "dev",
 };
@@ -87,6 +87,24 @@ pub fn SettingsView() -> impl IntoView {
             )
         };
         util::share_text("FIG meetings", &msg);
+    };
+    // the master organizers' read-only view of all FPOs (…/master/), opened with the key filled in
+    let master_link = move || {
+        let w = window();
+        let (origin, path) = (w.location().origin().unwrap_or_default(), w.location().pathname().unwrap_or_default());
+        let token = st.settings.with_untracked(|s| s.token.clone());
+        format!("{origin}{path}master/#view={}", crate::model::encode_invite(&token, crate::model::ALL_FPOS))
+    };
+    let share_master = move |_| {
+        let link = master_link();
+        util::share_text(
+            "FIG meetings – master view",
+            &format!("FIG meetings – master view of all FPOs (read only).\nOpen this link on your phone or computer (please don't forward it):\n{link}"),
+        );
+    };
+    let copy_master = move |_| {
+        let ok = util::copy_text(&master_link());
+        st.notify(if ok { st.tx("Link copied", "இணைப்பு நகலெடுக்கப்பட்டது") } else { st.tx("Could not copy", "நகலெடுக்க முடியவில்லை") }.to_string(), None);
     };
     let copy_link = move |_| {
         let ok = util::copy_text(&setup_link());
@@ -299,6 +317,30 @@ pub fn SettingsView() -> impl IntoView {
                     </button>
                 </div>
             </section>
+
+            <Show when=move || !st.locked()>
+                <section class="card stack">
+                    <h2>{move || st.tx("Master view (read only)", "முதன்மைப் பார்வை (படிக்க மட்டும்)")}</h2>
+                    <p class="muted">
+                        {move || st.tx(
+                            "A separate page that shows every FPO's meetings, attendance, minutes and action items, without any way to change them. Send the link to master organizers.",
+                            "ஒவ்வொரு FPO-வின் கூட்டங்கள், வருகை, கூட்டக் குறிப்பு, செயல் பணிகள் அனைத்தையும் காட்டும் தனிப் பக்கம்; எதையும் மாற்ற இயலாது. இணைப்பைத் தலைமை ஒருங்கிணைப்பாளர்களுக்கு அனுப்பவும்.",
+                        )}
+                    </p>
+                    <div class="btnrow">
+                        <button type="button" class="btn" on:click=share_master>
+                            {icon("share")}
+                            {move || st.tx("Share master view link", "முதன்மைப் பார்வை இணைப்பைப் பகிர்")}
+                        </button>
+                        <button type="button" class="btn ghost" on:click=copy_master>
+                            {move || st.tx("Copy", "நகலெடு")}
+                        </button>
+                        <a class="btn ghost" href="master/" target="_blank" rel="noopener">
+                            {move || st.tx("Open page", "பக்கத்தைத் திற")}
+                        </a>
+                    </div>
+                </section>
+            </Show>
 
             <section class="card stack">
                 <h2>{move || st.tx("Data", "தரவு")}</h2>

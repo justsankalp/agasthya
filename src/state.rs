@@ -162,6 +162,12 @@ pub fn use_st() -> AppState {
     expect_context::<AppState>()
 }
 
+impl Default for AppState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl AppState {
     pub fn new() -> Self {
         migrate_v1();

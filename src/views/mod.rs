@@ -13,6 +13,7 @@ mod minutes;
 mod modals;
 mod settings;
 mod setup;
+pub use settings::APP_VERSION;
 
 pub fn svg(name: &str) -> &'static str {
     match name {

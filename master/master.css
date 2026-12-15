@@ -1,0 +1,32 @@
+/* Master view: additions on top of the organizer app's style.css */
+.pill.ro { background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); }
+.pill.ro .ic { width: 14px; height: 14px; }
+.filters { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 16px; }
+.back { display: inline-flex; align-items: center; gap: 4px; margin-top: 16px; color: var(--accent); font-weight: 600; text-decoration: none; }
+.back .ic { width: 18px; height: 18px; }
+.sub { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+.num { font-variant-numeric: tabular-nums; }
+.fpotbl td a { color: inherit; text-decoration: none; }
+.fpotbl tr.click { cursor: pointer; }
+.fpotbl tr.click:hover td { background: var(--surface-2); }
+.fpotbl tr.idle td { color: var(--muted); }
+.fpotbl tr.grp th { padding-top: 18px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; font-size: 12px; }
+.fpotbl .figcell { min-width: 110px; }
+.fpotbl .when { white-space: nowrap; }
+.meter.thin { height: 4px; margin: 4px 0 0; }
+.figchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.figchip { display: inline-flex; align-items: baseline; gap: 6px; border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; font-size: 14px; background: var(--surface-2); }
+.figchip small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mhead-ro { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.kv { display: flex; flex-direction: column; gap: 4px; }
+.kv > span { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+ul.plain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+ul.plain li.done { color: var(--muted); text-decoration: line-through; }
+details.adv ul.plain { margin-top: 10px; }
+.errcard { border-color: var(--danger); margin-top: 16px; }
+.errcard b { color: var(--danger); }
+@media (max-width: 600px) {
+  .fpotbl .wide { display: none; }
+  .fpotbl td, .fpotbl th { padding-left: 6px; padding-right: 6px; }
+}

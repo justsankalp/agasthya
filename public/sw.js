@@ -45,6 +45,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // the master view (…/master/) is a separate app: leave its pages and files to the network
+  if (url.pathname.startsWith(new URL('master/', self.registration.scope).pathname)) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     // always this version's own files, so the page, script and wasm can never come from different builds

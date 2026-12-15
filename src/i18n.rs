@@ -31,9 +31,10 @@ impl Lang {
         }
     }
 
-    /// The local language for an FPO's cluster: NABARD-2 FPOs are in Karnataka, the rest in Tamil Nadu.
+    /// The local language for an FPO's cluster: NABARD-2 FPOs are in Karnataka, the rest (including
+    /// NABARD-1) in Tamil Nadu.
     pub fn local_for(cluster: &str) -> Lang {
-        if cluster.to_uppercase().starts_with("NABARD") {
+        if cluster.to_uppercase().replace([' ', '-'], "") == "NABARD2" {
             Lang::Kn
         } else {
             Lang::Ta
@@ -158,4 +159,15 @@ pub fn category_label(lang: Lang, c: &str) -> String {
         other => other,
     }
     .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Lang;
+    #[test]
+    fn local_language() {
+        assert_eq!(Lang::local_for("NABARD-2"), Lang::Kn);
+        assert_eq!(Lang::local_for("NABARD-1"), Lang::Ta);
+        assert_eq!(Lang::local_for("SFAC-3"), Lang::Ta);
+    }
 }

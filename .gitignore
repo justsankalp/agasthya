@@ -5,3 +5,4 @@
 *.xls
 *.csv
 .~lock*
+/dist-master

@@ -1,4 +1,4 @@
-"""Extract every FPO's farmer roster from the four master workbooks into the PRIVATE data repo.
+"""Extract every FPO's farmer roster from the master workbooks into the PRIVATE data repo.
 
     uv run --with openpyxl python scripts/extract_fpos.py <folder with the .xlsx files> <data repo checkout>
 
@@ -44,14 +44,24 @@ ALLOWED = {
     "folio no.": "folio",
     "folio number": "folio",
 }
+# the "FIG Names" sheet (NABARD-1 workbook): FIG number -> FIG name per FPO
+FIG_NAMES_SHEET = "fig names"
+FIG_NAMES_ALLOWED = {"location": "loc", "fig no": "no", "fig name": "name"}
 assert not any(FORBIDDEN.search(h) for h in ALLOWED), "identity columns must never be extracted"
 
 CLUSTERS = [  # (file name pattern, cluster label)
+    (re.compile(r"nabard\s*-?\s*1\b|^0?2\s*farmer\s*master", re.I), "NABARD-1"),  # "02 FARMER MASTER.xlsx"
     (re.compile(r"nabard\s*-?\s*2", re.I), "NABARD-2"),
     (re.compile(r"sfac\s*-?\s*1", re.I), "SFAC-1"),
     (re.compile(r"sfac\s*-?\s*2", re.I), "SFAC-2"),
     (re.compile(r"sfac\s*-?\s*3", re.I), "SFAC-3"),
 ]
+# Workbooks whose sheets are not one-per-FPO: sheet title -> FPO name; every other sheet is skipped.
+# NABARD-1: "Kadayampatty" is a partial copy (302 rows, no FIGs) of "Kadayampatty Farmer Master", and
+# "Sheet21" repeats "Sultanpet" (749 of its 750 rows are identical; Sultanpet has 777).
+SHEETS = {
+    "NABARD-1": {"Mecheri": "Mecheri", "Kadayampatty Farmer Master": "Kadayampatty", "Marakkanam": "Marakkanam", "Sultanpet": "Sultanpet"},
+}
 TODAY = dt.date.today()
 
 
@@ -127,9 +137,24 @@ def fig_name(s):
     return s
 
 
+def numbers_are_per_village(rows):
+    """True when FIG names end in numbers that restart per village ("Gonur FIG 1", "Banapuram FIG 1"):
+    one number used under several different names. Then the number is part of the name, not the
+    FPO's FIG number."""
+    names_for = collections.defaultdict(collections.Counter)
+    for r in rows:
+        raw = r.get("fig") if fig_number(r.get("fig")) is None else ""
+        name = clean(r.get("fig_name")) or clean(raw)
+        m = TRAILING.match(name) if name else None
+        if m and m.group(1).strip():
+            names_for[int(m.group(2))][clean(m.group(1)).lower()] += 1
+    return any(sum(1 for c in names.values() if c >= 3) >= 2 for names in names_for.values())
+
+
 def resolve_figs(rows):
     """rows: list of dicts with raw 'fig', 'fig_name', 'fig_no'. Returns one FIG label per row."""
     has_no_col = any(r.get("fig_no") not in (None, "") for r in rows)
+    local = numbers_are_per_village(rows)
     pairs = []  # (number or None, name or "")
     for r in rows:
         raw, name, no = r.get("fig"), clean(r.get("fig_name")), r.get("fig_no")
@@ -143,7 +168,10 @@ def resolve_figs(rows):
         if n is None and name and not has_no_col:
             m = TRAILING.match(name)  # "Annadatha FIG 14", "... - (FIG 8)"
             if m and not re.fullmatch(r"\s*", m.group(1)):
-                name, n = m.group(1), int(m.group(2))
+                if local:  # "Gonur FIG - 1", "Gonur FIG -1" -> "Gonur FIG 1": the number is part of the name
+                    name = f"{nice(m.group(1))} FIG {int(m.group(2))}"
+                else:
+                    name, n = m.group(1), int(m.group(2))
         pairs.append((n, fig_name(name)))
 
     numbered = sum(1 for n, _ in pairs if n is not None)
@@ -158,8 +186,12 @@ def resolve_figs(rows):
             names_for[n][name] += 1
             nums_for[name].add(n)
     label = {}
+    size = collections.Counter(n for n, _ in pairs if n is not None)
     for n in {n for n, _ in pairs if n is not None}:
-        best = names_for[n].most_common(1)[0][0] if names_for[n] else ""
+        best, votes = names_for[n].most_common(1)[0] if names_for[n] else ("", 0)
+        # a name written on only one or two of a FIG's rows is more likely a stray than its name
+        if votes < 3 and votes * 4 < size[n]:
+            best = ""
         label[n] = best or f"FIG {n}"
     # two numbers sharing one name: keep them apart
     seen = collections.Counter(label.values())
@@ -177,9 +209,45 @@ def resolve_figs(rows):
     return out
 
 
+def find_header(rows):
+    """The header is the first row (of the first five) with a 'Farmer Name' cell; rows above it are titles."""
+    for _ in range(5):
+        r = next(rows, None)
+        if r is None:
+            return None
+        h = [norm_header(c) for c in r]
+        if "farmer name" in h:
+            return h
+    return None
+
+
+def read_fig_names(wb):
+    """FPO (lower-case) -> {FIG number: FIG name}, from the FIG Names sheet if there is one."""
+    ws = next((w for w in wb.worksheets if norm_header(w.title) == FIG_NAMES_SHEET), None)
+    if ws is None:
+        return {}
+    rows = ws.iter_rows(values_only=True)
+    header = find_header(rows) or []
+    col = {}
+    for i, h in enumerate(header):
+        if not FORBIDDEN.search(h) and h in FIG_NAMES_ALLOWED and FIG_NAMES_ALLOWED[h] not in col:
+            col[FIG_NAMES_ALLOWED[h]] = i
+    if len(col) < 3:
+        return {}
+    votes = collections.defaultdict(lambda: collections.defaultdict(collections.Counter))
+    for r in rows:
+        loc, no, name = (r[col[k]] if col[k] < len(r) else None for k in ("loc", "no", "name"))
+        n = fig_number(no)
+        if clean(loc) and n is not None and clean(name):
+            votes[clean(loc).lower()][n][fig_name(name)] += 1
+    return {loc: {n: c.most_common(1)[0][0] for n, c in per.items()} for loc, per in votes.items()}
+
+
 def read_sheet(ws):
     rows = ws.iter_rows(values_only=True)
-    header = [norm_header(h) for h in next(rows)]
+    header = find_header(rows)
+    if header is None:
+        raise SystemExit(f"{ws.title}: no 'Farmer Name' column")
     col = {}
     for i, h in enumerate(header):
         if FORBIDDEN.search(h):
@@ -200,8 +268,23 @@ def read_sheet(ws):
     return raw
 
 
-def build_fpo(raw):
-    figs = resolve_figs(raw)
+def name_numbered_figs(figs, names):
+    """'FIG 7' -> the FIG's name from the FIG Names sheet, keeping names unique."""
+    if not names:
+        return figs
+    taken = collections.Counter(names.values())
+    out = []
+    for g in figs:
+        m = re.fullmatch(r"FIG (\d+)", g)
+        if m and int(m.group(1)) in names:
+            n = int(m.group(1))
+            g = names[n] if taken[names[n]] == 1 else f"{names[n]} ({n})"
+        out.append(g)
+    return out
+
+
+def build_fpo(raw, fig_names=None):
+    figs = name_numbered_figs(resolve_figs(raw), fig_names or {})
     farmers, seen = [], collections.Counter()
     for i, (r, fig) in enumerate(zip(raw, figs), start=1):
         folio = re.sub(r"\s+", "", clean(r.get("folio"))).upper()
@@ -251,9 +334,13 @@ def main():
             print(f"skipping {f.name}: unknown cluster")
             continue
         wb = openpyxl.load_workbook(f, read_only=True)
+        only = SHEETS.get(cluster)
+        fig_names = read_fig_names(wb) if only else {}
         for ws in wb.worksheets:
-            farmers = build_fpo(read_sheet(ws))
-            name = clean(ws.title).title() if clean(ws.title).islower() else clean(ws.title)
+            if only is not None and ws.title not in only:
+                continue
+            name = only[ws.title] if only else (clean(ws.title).title() if clean(ws.title).islower() else clean(ws.title))
+            farmers = build_fpo(read_sheet(ws), fig_names.get(name.lower()))
             fid = f"{slug(cluster)}-{slug(name)}"
             write_roster(out / "fpos" / fid / "roster.json", farmers)
             figs = collections.Counter(x["fig"] for x in farmers)
