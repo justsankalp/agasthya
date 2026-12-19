@@ -10,7 +10,7 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
 use crate::gh::{Gh, GhErr, BRANCH};
-use crate::model::{new_farmers_path, roster_path, Farmer, FpoInfo, Meeting, INDEX_PATH};
+use crate::model::{after_reset, new_farmers_path, roster_path, Farmer, FpoInfo, Meeting, Reset, INDEX_PATH, RESET_PATH};
 
 /// Cache storage name. The organizer app's offline helper only ever deletes "fig-…" caches.
 const CACHE: &str = "agasthya-master-data";
@@ -35,6 +35,10 @@ pub async fn load(gh: &Gh, progress: impl Fn(usize, usize)) -> Result<Snapshot, 
     let tree = gh.tree(BRANCH, true).await?;
     let index_sha = tree.get(INDEX_PATH).ok_or(GhErr::NotFound)?.to_string();
     let fpos: Vec<FpoInfo> = parse(&blob(gh, &index_sha).await?)?;
+    let reset = match tree.get(RESET_PATH) {
+        Some(sha) => Some(parse::<Reset>(&blob(gh, sha).await?)?.at),
+        None => None,
+    };
 
     let mut files: Vec<(String, String)> = tree
         .entries
@@ -53,7 +57,7 @@ pub async fn load(gh: &Gh, progress: impl Fn(usize, usize)) -> Result<Snapshot, 
             let fpo = path.split('/').nth(1).unwrap_or_default().to_string();
             // a file that does not parse is skipped rather than hiding every other meeting
             if let Ok(m) = serde_json::from_str::<Meeting>(&text?) {
-                if !m.deleted {
+                if !m.deleted && after_reset(reset.as_deref(), &m) {
                     meetings.push(FpoMeeting { fpo, m });
                 }
             }

@@ -19,11 +19,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::gh::{Gh, GhErr, BRANCH};
-use crate::model::{fpo_dir, meetings_dir, merge, new_farmers_path, next_folio, roster_path, Farmer, FpoInfo, Meeting, INDEX_PATH};
-use crate::state::{key, AppState, SyncState};
+use crate::model::{after_reset, fpo_dir, meetings_dir, merge, new_farmers_path, next_folio, roster_path, Farmer, FpoInfo, Meeting, Reset, INDEX_PATH, RESET_PATH};
+use crate::state::{key, AppState, SyncState, K_RESET};
 use crate::util::{self, is_online, now_iso};
 
 const K_INDEX_SHA: &str = "fig.fpos.sha";
+const K_RESET_SHA: &str = "fig.reset.sha";
 /// Stored with the file shas: the folder's own sha the last time we read it.
 const DIR_KEY: &str = "@dir";
 const MAX_RETRY: usize = 5;
@@ -106,11 +107,21 @@ async fn run(st: AppState) -> Result<(), String> {
             util::save(K_INDEX_SHA, &sha.to_string());
         }
     }
+    // 2. the coordinator cleared all meetings: drop those made before, on this phone too
+    if let Some(sha) = root.get(RESET_PATH) {
+        if util::load::<String>(K_RESET_SHA).as_deref() != Some(sha) {
+            let txt = gh.blob(sha).await.map_err(|e| e.msg())?;
+            let reset: Reset = serde_json::from_str(&txt).map_err(|e| format!("{RESET_PATH} is not valid: {e}"))?;
+            util::save(K_RESET, &reset.at);
+            st.meetings.update(|ms| ms.retain(|m| after_reset(Some(&reset.at), m)));
+            util::save(K_RESET_SHA, &sha.to_string());
+        }
+    }
     if fpo.is_empty() {
         return Ok(());
     }
 
-    // 2. this FPO's folder: skip the download entirely when nothing in it changed
+    // 3. this FPO's folder: skip the download entirely when nothing in it changed
     let k_shas = key(&fpo, "shas");
     let mut shas: HashMap<String, String> = util::load(&k_shas).unwrap_or_default();
     let fpos_sha = root.get("fpos").ok_or("This repository has no FPO data.")?;
@@ -233,13 +244,23 @@ async fn sync_farmers(st: AppState, gh: &Gh, fpo: &str, tree: &HashMap<String, S
 
 async fn pull_meetings(st: AppState, gh: &Gh, fpo: &str, tree: &HashMap<String, String>, shas: &mut HashMap<String, String>) -> Result<(), String> {
     let dir = meetings_dir(fpo);
+    // a meeting file this phone had downloaded is gone from GitHub (cleared by the coordinator):
+    // remove the copy here too, unless this phone has changes to it that were never uploaded
+    let gone: Vec<String> = shas.keys().filter(|p| p.starts_with(&dir) && !tree.contains_key(*p)).cloned().collect();
+    for path in gone {
+        shas.remove(&path);
+        st.meetings.update(|ms| ms.retain(|m| m.dirty || m.path(fpo) != path));
+    }
+    let reset = util::load::<String>(K_RESET);
     for (path, sha) in tree.iter().filter(|(p, _)| p.starts_with(&dir) && p.ends_with(".json")) {
         if shas.get(path) == Some(sha) {
             continue;
         }
         let txt = gh.blob(sha).await.map_err(|e| e.msg())?;
         if let Ok(remote) = serde_json::from_str::<Meeting>(&txt) {
-            absorb(st, remote);
+            if after_reset(reset.as_deref(), &remote) {
+                absorb(st, remote);
+            }
         }
         shas.insert(path.clone(), sha.clone());
     }
@@ -259,7 +280,9 @@ fn absorb(st: AppState, remote: Meeting) {
 }
 
 async fn push_meetings(st: AppState, gh: &Gh, fpo: &str, tree: &HashMap<String, String>, shas: &mut HashMap<String, String>, who: &str) -> Result<(), String> {
-    let dirty: Vec<Meeting> = st.meetings.with_untracked(|ms| ms.iter().filter(|m| m.dirty && !m.has_pending_farmers()).cloned().collect());
+    let reset = util::load::<String>(K_RESET);
+    let dirty: Vec<Meeting> =
+        st.meetings.with_untracked(|ms| ms.iter().filter(|m| m.dirty && !m.has_pending_farmers() && after_reset(reset.as_deref(), m)).cloned().collect());
     for m in dirty {
         let path = m.path(fpo);
         let mut sha = shas.get(&path).or_else(|| tree.get(&path)).cloned();

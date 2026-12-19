@@ -8,6 +8,8 @@ use crate::model::{ActionItem, Att, Farmer, FpoInfo, Meeting, Minutes, Settings}
 use crate::search::{self, Directory, Idx};
 use crate::util::{self, now_iso};
 
+/// When the coordinator last cleared all meetings (see model::RESET_PATH).
+pub const K_RESET: &str = "fig.reset";
 const K_SETTINGS: &str = "fig.settings";
 const K_INDEX: &str = "fig.fpos";
 
@@ -180,7 +182,10 @@ impl AppState {
         let fpos = RwSignal::new(util::load::<Vec<FpoInfo>>(K_INDEX).unwrap_or_default());
         let roster = RwSignal::new(Arc::new(if fpo.is_empty() { vec![] } else { util::load::<Vec<Farmer>>(&key(&fpo, "roster")).unwrap_or_default() }));
         let has = !fpo.is_empty();
-        let meetings = RwSignal::new(has.then(|| util::load::<Vec<Meeting>>(&key(&fpo, "meetings"))).flatten().unwrap_or_default());
+        let reset = util::load::<String>(K_RESET);
+        let mut ms0 = has.then(|| util::load::<Vec<Meeting>>(&key(&fpo, "meetings"))).flatten().unwrap_or_default();
+        ms0.retain(|m| crate::model::after_reset(reset.as_deref(), m));
+        let meetings = RwSignal::new(ms0);
         let farmers = RwSignal::new(has.then(|| util::load::<Vec<Farmer>>(&key(&fpo, "farmers"))).flatten().unwrap_or_default());
         let last_sync = RwSignal::new(has.then(|| util::load::<String>(&key(&fpo, "lastsync"))).flatten());
         let base: Memo<Arc<Vec<Arc<Idx>>>> = Memo::new(move |_| roster.with(|r| Arc::new(search::index(r))));

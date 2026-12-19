@@ -224,6 +224,19 @@ pub fn merge(a: &Meeting, b: &Meeting) -> Meeting {
 /* ---------- where things live in the private data repository ---------- */
 
 pub const INDEX_PATH: &str = "fpos.json";
+/// Written by the coordinator to clear all meetings: phones drop every meeting created before `at`
+/// and never upload those again. Farmers and rosters are not affected.
+pub const RESET_PATH: &str = "reset.json";
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Reset {
+    pub at: String,
+}
+
+/// Meetings still valid after a reset at `reset` (ISO time).
+pub fn after_reset(reset: Option<&str>, m: &Meeting) -> bool {
+    reset.is_none_or(|r| m.created_at.as_str() >= r)
+}
 
 pub fn fpo_dir(fpo: &str) -> String {
     format!("fpos/{fpo}/")
@@ -354,6 +367,10 @@ mod tests {
         assert!(s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
         assert_eq!(super::decode_invite(&s), Some((tok.to_string(), "nabard-2-madikeri".to_string())));
         assert_eq!(super::decode_invite("garbage!"), None);
+        let m = |c: &str| super::Meeting { created_at: c.into(), ..Default::default() };
+        assert!(super::after_reset(None, &m("2026-12-01T00:00:00.000Z")));
+        assert!(!super::after_reset(Some("2026-12-19T10:00:00.000Z"), &m("2026-12-09T08:00:00.000Z")));
+        assert!(super::after_reset(Some("2026-12-19T10:00:00.000Z"), &m("2026-12-19T10:05:00.000Z")));
         let all = super::encode_invite(tok, super::ALL_FPOS);
         assert_eq!(super::decode_invite(&all).map(|v| v.1), Some("*".to_string()));
     }

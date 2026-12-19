@@ -106,6 +106,21 @@ pub fn SettingsView() -> impl IntoView {
         let ok = util::copy_text(&master_link());
         st.notify(if ok { st.tx("Link copied", "இணைப்பு நகலெடுக்கப்பட்டது") } else { st.tx("Could not copy", "நகலெடுக்க முடியவில்லை") }.to_string(), None);
     };
+    // one organizer setup link per FPO, as a sheet the coordinator can hand out row by row
+    let links_sheet = move |_| {
+        let w = window();
+        let (origin, path) = (w.location().origin().unwrap_or_default(), w.location().pathname().unwrap_or_default());
+        let token = st.settings.with_untracked(|s| s.token.clone());
+        let mut out = String::from("\u{feff}Cluster,FPO,Farmers,FIGs,Setup link,Message to send\r\n");
+        for f in st.fpos.get_untracked() {
+            let link = format!("{origin}{path}#join={}", crate::model::encode_invite(&token, &f.id));
+            let msg = format!("FIG meetings app – {} FPO. Open this link and enter your name (please don't forward it): {link}", f.name);
+            let row = [f.cluster.clone(), f.name.clone(), f.farmers.to_string(), f.figs.to_string(), link, msg];
+            out.push_str(&row.iter().map(|v| util::csv_cell(v)).collect::<Vec<_>>().join(","));
+            out.push_str("\r\n");
+        }
+        download(&format!("fpo-setup-links-{}.csv", today()), &out, "text/csv;charset=utf-8");
+    };
     let copy_link = move |_| {
         let ok = util::copy_text(&setup_link());
         st.notify(if ok { st.tx("Link copied", "இணைப்பு நகலெடுக்கப்பட்டது") } else { st.tx("Could not copy", "நகலெடுக்க முடியவில்லை") }.to_string(), None);
@@ -316,6 +331,20 @@ pub fn SettingsView() -> impl IntoView {
                         {move || st.tx("Copy", "நகலெடு")}
                     </button>
                 </div>
+                <Show when=move || !st.locked()>
+                    <div class="btnrow">
+                        <button type="button" class="btn" on:click=links_sheet>
+                            {icon("download")}
+                            {move || st.tx("Links for every FPO (sheet)", "ஒவ்வொரு FPO-வுக்கும் இணைப்புகள் (தாள்)")}
+                        </button>
+                    </div>
+                    <span class="hint">
+                        {move || st.tx(
+                            "One setup link per FPO, each locked to its FPO. Every link opens that FPO's farmer details, so keep the sheet private and send each FPO only its own row.",
+                            "ஒவ்வொரு FPO-வுக்கும் ஒரு அமைவு இணைப்பு; ஒவ்வொன்றும் அதன் FPO-வில் பூட்டப்பட்டது. ஒவ்வொரு இணைப்பும் அந்த FPO-வின் விவசாயிகள் விவரங்களைத் திறக்கும்; எனவே தாளைத் தனிப்பட்டதாக வைத்து, ஒவ்வொரு FPO-வுக்கும் அதன் வரியை மட்டும் அனுப்பவும்.",
+                        )}
+                    </span>
+                </Show>
             </section>
 
             <Show when=move || !st.locked()>

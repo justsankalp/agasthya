@@ -180,6 +180,8 @@ pub fn text(en: &str) -> Option<&'static str> {
         "Coordinator" => "ಸಂಯೋಜಕರು",
         "To use all FPOs on this phone, enter the access key." => "ಈ ಫೋನ್‌ನಲ್ಲಿ ಎಲ್ಲಾ FPO ಗಳನ್ನು ಬಳಸಲು, ಪ್ರವೇಶ ಕೀಯನ್ನು ನಮೂದಿಸಿ.",
         "Unlock" => "ಅನ್‌ಲಾಕ್",
+        "Links for every FPO (sheet)" => "ಪ್ರತಿ FPO ಗೆ ಲಿಂಕ್‌ಗಳು (ಶೀಟ್)",
+        "One setup link per FPO, each locked to its FPO. Every link opens that FPO's farmer details, so keep the sheet private and send each FPO only its own row." => "ಪ್ರತಿ FPO ಗೆ ಒಂದು ಸೆಟಪ್ ಲಿಂಕ್; ಪ್ರತಿಯೊಂದೂ ಅದರ FPO ಗೆ ಲಾಕ್ ಆಗಿದೆ. ಪ್ರತಿ ಲಿಂಕ್ ಆ FPO ಯ ರೈತರ ವಿವರಗಳನ್ನು ತೆರೆಯುತ್ತದೆ; ಆದ್ದರಿಂದ ಶೀಟ್ ಅನ್ನು ಖಾಸಗಿಯಾಗಿಡಿ ಮತ್ತು ಪ್ರತಿ FPO ಗೆ ಅದರ ಸಾಲನ್ನು ಮಾತ್ರ ಕಳುಹಿಸಿ.",
         "Master view (read only)" => "ಮುಖ್ಯ ನೋಟ (ಓದಲು ಮಾತ್ರ)",
         "A separate page that shows every FPO's meetings, attendance, minutes and action items, without any way to change them. Send the link to master organizers." => "ಪ್ರತಿ FPO ಯ ಸಭೆಗಳು, ಹಾಜರಾತಿ, ಸಭಾ ನಡಾವಳಿ ಮತ್ತು ಕ್ರಮ ಕಾರ್ಯಗಳನ್ನು ತೋರಿಸುವ ಪ್ರತ್ಯೇಕ ಪುಟ; ಯಾವುದನ್ನೂ ಬದಲಿಸಲು ಆಗುವುದಿಲ್ಲ. ಲಿಂಕ್ ಅನ್ನು ಮುಖ್ಯ ಸಂಘಟಕರಿಗೆ ಕಳುಹಿಸಿ.",
         "Share master view link" => "ಮುಖ್ಯ ನೋಟದ ಲಿಂಕ್ ಹಂಚಿಕೊಳ್ಳಿ",
